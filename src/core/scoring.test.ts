@@ -171,3 +171,12 @@ describe("kontrol listesi bütünlüğü", () => {
     expect(itemsFor("okul").some((i) => i.id === "haberlesme.06")).toBe(false);
   });
 });
+
+describe("saha rehberi", () => {
+  it("her maddenin rehberi var", async () => {
+    const { CHECKLIST } = await import("./checklist");
+    const { GUIDE } = await import("./guide");
+    expect(CHECKLIST.filter((i) => !GUIDE[i.id]).map((i) => i.id)).toEqual([]);
+    expect(Object.keys(GUIDE).length).toBe(CHECKLIST.length);
+  });
+});

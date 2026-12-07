@@ -37,14 +37,14 @@ type Row = [
 const ROWS: Record<AreaId, Row[]> = {
   cevre: [
     [1, "Bina çevresinde trafik, yaya ve servis araçları ayrılmış mı?", "Okul servis araçları yönetmeliği", 3, 4, BIG],
-    [2, "Yakında tehlikeli madde deposu, akaryakıt istasyonu veya yüksek gerilim hattı var mı, mesafe uygun mu?", "Mekânsal Planlar Yapım Yönetmeliği", 2, 5],
-    [3, "Bina dere yatağı, taşkın alanı veya heyelan bölgesinde mi?", "AFAD tehlike haritaları", 2, 5],
+    [2, "Akaryakıt istasyonu, kimyasal depo, yüksek gerilim hattı gibi tehlikeli tesislere mesafe güvenli mi?", "Mekânsal Planlar Yapım Yönetmeliği", 2, 5],
+    [3, "Bina dere yatağı, taşkın alanı ve heyelan bölgesinin dışında mı?", "AFAD tehlike haritaları", 2, 5],
     [4, "Toplanma alanı belirli, yeterli büyüklükte ve tabelalı mı?", "Acil Durumlar Yönetmeliği", 3, 4],
     [5, "Çevre aydınlatması ve kör noktalar uygun mu?", "ISO 31000 risk değerlendirmesi", 3, 3, ORG],
   ],
   bina: [
     [1, "Binanın deprem performans değerlendirmesi yapılmış mı?", "Türkiye Bina Deprem Yönetmeliği 2018", 3, 5],
-    [2, "Taşıyıcı sistemde çatlak, rutubet, donatı korozyonu gibi gözle görülür hasar var mı?", "TBDY 2018", 2, 5],
+    [2, "Kolon, kiriş ve perde duvarlar gözle görülür hasardan (çatlak, rutubet, paslı demir) uzak mı?", "TBDY 2018", 2, 5],
     [3, "Merdiven korkulukları, pencere emniyetleri ve cam yüzeyler güvenli mi?", "MEB İSG rehberi", 3, 4],
     [4, "Asma tavan, cephe kaplaması ve dış unsurlar düşme riskine karşı sabit mi?", "İSMEP okul rehberi", 2, 4],
   ],
@@ -79,7 +79,7 @@ const ROWS: Record<AreaId, Row[]> = {
   ],
   teknik: [
     [1, "Elektrik panoları kilitli, etiketli ve kaçak akım rölesi var mı?", "Elektrik İç Tesisleri Yönetmeliği", 3, 5],
-    [2, "Açık kablo, uzatma kablosu yükü veya hasarlı priz var mı?", "Elektrik İç Tesisleri Yönetmeliği", 3, 4],
+    [2, "Kablolar, uzatmalar ve prizler hasarsız ve aşırı yüklenmemiş mi?", "Elektrik İç Tesisleri Yönetmeliği", 3, 4],
     [3, "Doğal gaz tesisatı ve kombi/kazan bakımları güncel mi?", "Gaz dağıtım şirketi teknik şartnamesi", 2, 5],
     [4, "Asansör periyodik kontrolü geçerli mi?", "Asansör Periyodik Kontrol Yönetmeliği", 2, 5, BIG],
     [5, "Topraklama ve paratoner ölçümleri yapılmış mı?", "İş Ekipmanları Yönetmeliği", 2, 4, ORG],

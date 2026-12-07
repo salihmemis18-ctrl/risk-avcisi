@@ -15,12 +15,13 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { useGuard } from "@/components/Shell";
 import { visibleSites } from "@/data/firebase-repo";
 import styles from "./saha.module.css";
+import { GUIDE, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
 
-const STATUSES: { id: AnswerStatus; label: string }[] = [
-  { id: "uygun", label: "Uygun" },
-  { id: "kismen", label: "Kısmen" },
-  { id: "uygun_degil", label: "Uygun değil" },
-  { id: "kapsam_disi", label: "Kapsam dışı" },
+const STATUSES: { id: AnswerStatus; label: string; key?: "ok" | "partial" | "bad"; fallback: string }[] = [
+  { id: "uygun", label: "Uygun", key: "ok", fallback: "Her şey olması gerektiği gibi." },
+  { id: "kismen", label: "Kısmen", key: "partial", fallback: "Var ama eksik ya da her zaman uygulanmıyor." },
+  { id: "uygun_degil", label: "Uygun değil", key: "bad", fallback: "Yok ya da açık bir tehlike var." },
+  { id: "kapsam_disi", label: "Bu madde burada geçerli değil", fallback: "Bu kurumda böyle bir şey yok ya da madde buraya uymuyor. Puana girmez." },
 ];
 
 const SCALE: Scale[] = [1, 2, 3, 4, 5];
@@ -183,9 +184,16 @@ export default function SahaPage() {
         <span className="label">{answeredCount} / {items.length} madde · {area.name}</span>
       </header>
 
+      <Intro />
+
       <section className={styles.question}>
         <h1>{item.question}</h1>
-        <span className="muted" style={{ fontSize: 12 }}>{item.basis}</span>
+        {GUIDE[item.id] && (
+          <div className={styles.look}>
+            <span className="label">Neye bakacaksın?</span>
+            <p>{GUIDE[item.id].look}</p>
+          </div>
+        )}
         <HazardHint itemId={item.id} hz={data.site.hazards} />
         <label className={styles.photo}>
           {photo ? (
@@ -218,18 +226,31 @@ export default function SahaPage() {
         )}
       </section>
 
-      <div role="group" aria-label="Durum" className={styles.statuses}>
+      <div role="radiogroup" aria-label="Gördüğün durum hangisine uyuyor?" className={styles.choices}>
+        <span className="label">Gördüğün durum hangisine uyuyor?</span>
         {STATUSES.map((s) => (
-          <button key={s.id} type="button" className="btn" aria-pressed={status === s.id} onClick={() => setStatus(s.id)}>
-            {s.label}
+          <button
+            key={s.id}
+            type="button"
+            role="radio"
+            aria-checked={status === s.id}
+            className={`${styles.choice} ${styles[s.id]}`}
+            onClick={() => setStatus(s.id)}
+          >
+            <b>{s.label}</b>
+            <span>{(s.key && GUIDE[item.id]?.[s.key]) || s.fallback}</span>
           </button>
         ))}
+        <span className="muted" style={{ fontSize: 12 }}>Dayanak: {item.basis}</span>
       </div>
 
       {needsRisk && (
         <section className={styles.risk}>
-          <Stepper label="Olasılık" value={likelihood} onChange={setLikelihood} />
-          <Stepper label="Şiddet" value={severity} onChange={setSeverity} />
+          <p className={styles.riskIntro}>
+            Bu maddeye göre önerilen değerler seçili. Gördüğün duruma göre değiştirebilirsin.
+          </p>
+          <Stepper label="Ne kadar olası?" value={likelihood} onChange={setLikelihood} text={LIKELIHOOD_TEXT} />
+          <Stepper label="Olursa ne kadar ağır?" value={severity} onChange={setSeverity} text={SEVERITY_TEXT} />
           <div className={styles.riskResult}>
             <span className="m">{effL} × {severity} = {score}</span>
             <span className={`m ${risk.level === "kritik" || risk.level === "yuksek" ? "signal" : ""}`}>
@@ -238,7 +259,7 @@ export default function SahaPage() {
           </div>
           <textarea
             className={styles.note}
-            placeholder="Not: ne gördün, nerede?"
+            placeholder="Not: ne gördün, nerede? (ör. 2. kat B koridoru, dolap duvara bağlı değil)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}
@@ -261,18 +282,63 @@ export default function SahaPage() {
   );
 }
 
-function Stepper({ label, value, onChange }: { label: string; value: Scale; onChange: (v: Scale) => void }) {
+function Stepper({ label, value, onChange, text }: { label: string; value: Scale; onChange: (v: Scale) => void; text: string[] }) {
   return (
     <div className={styles.stepper} role="group" aria-label={label}>
-      <span>{label}</span>
-      <div>
-        {SCALE.map((n) => (
-          <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)} className="m">
-            {n}
-          </button>
-        ))}
+      <div className={styles.stepperRow}>
+        <span>{label}</span>
+        <div>
+          {SCALE.map((n) => (
+            <button key={n} type="button" aria-pressed={value === n} onClick={() => onChange(n)} className="m" title={text[n]}>
+              {n}
+            </button>
+          ))}
+        </div>
       </div>
+      <span className={styles.stepperText}>{value} · {text[value]}</span>
     </div>
+  );
+}
+
+const INTRO_KEY = "ra.saha.intro.v1";
+
+/** İlk kez giren değerlendiriciye üç adımda nasıl doldurulacağını anlatır. */
+function Intro() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    try {
+      setOpen(localStorage.getItem(INTRO_KEY) !== "1");
+    } catch {
+      setOpen(true);
+    }
+  }, []);
+  if (!open) {
+    return (
+      <button type="button" className={styles.introLink} onClick={() => setOpen(true)}>
+        Nasıl doldurulur?
+      </button>
+    );
+  }
+  return (
+    <section className={styles.intro}>
+      <b>Nasıl doldurulur?</b>
+      <ol>
+        <li>Soruyu oku, <em>Neye bakacaksın?</em> kutusundaki şeyi yerinde kontrol et.</li>
+        <li>Gördüğüne en çok uyan cevabı seç. Her cevabın altında bu madde için ne anlama geldiği yazıyor.</li>
+        <li>Sorun varsa fotoğraf çek ve kısa not yaz. Olasılık ve ağırlık önerilen değerle gelir, emin değilsen değiştirme.</li>
+      </ol>
+      <p>Emin olmadığın maddeyi “Geri” ile sonra tekrar açabilirsin. Uzman olmak zorunda değilsin; gördüğünü dürüstçe kaydetmen yeterli.</p>
+      <button
+        type="button"
+        className="btn btn-sm"
+        onClick={() => {
+          try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* yok say */ }
+          setOpen(false);
+        }}
+      >
+        Anladım
+      </button>
+    </section>
   );
 }
 
