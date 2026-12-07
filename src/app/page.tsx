@@ -1,50 +1,191 @@
 import Link from "next/link";
-import { AREAS, CHECKLIST, CHECKLIST_VERSION } from "@/core/checklist";
-import { firebaseConfigured } from "@/data/firebase-repo";
+import { AREAS, CHECKLIST } from "@/core/checklist";
+import PhoneStory from "@/components/landing/PhoneStory";
+import PilotForm from "@/components/landing/PilotForm";
+import Reveal from "@/components/landing/Reveal";
+import s from "./landing.module.css";
+
+const FEATURES = [
+  { icon: "scan", t: "Saha taraması", d: "Değerlendirici telefonla, madde madde gezer. Fotoğraf çeker, olasılık ve şiddeti işaretler. İnternet yoksa da çalışır." },
+  { icon: "score", t: "Puan ve rapor", d: "10 alanda puan, her bulgu için son tarih. İmzalı rapor tek tuşla PDF olur." },
+  { icon: "check", t: "Eylem takibi", d: "Her bulguya sorumlu atanır. Bulgu, ne yapıldığı yazılıp fotoğrafı eklenmeden kapanmaz." },
+  { icon: "pulse", t: "Nabız", d: "Deprem anında tek tuş: Güvendeyim, yardım lazım, mahsur kaldım. Kim nerede, dakikasında bilinir." },
+  { icon: "bell", t: "Veli bildirimi", d: "Çocuğunuz güvende mi, nereden teslim alacaksınız? Okulu aramadan öğrenirsiniz." },
+  { icon: "badge", t: "Belge", d: "Temel, İleri, Örnek. Açık kritik bulgu varken hiçbir belge verilmez." },
+];
+
+const AUDIENCES = [
+  { t: "Okullar", d: "Özel okullar ve kolej zincirleri. Kampüs kampüs puan, veliye anında bilgi." },
+  { t: "Kurumlar", d: "Holdingler ve çok lokasyonlu şirketler. Kriz anında binlerce çalışanın durumu tek ekranda." },
+  { t: "KOBİ'ler", d: "Üç görevle Temel belgeye ulaşan sade bir yol. İş güvenliği firmanızla birlikte." },
+  { t: "Aileler", d: "Evin puanı, deprem çantası, toplanma noktası ve Nabız çemberi." },
+];
+
+const RULES = [
+  { t: "Ekipman satmayız.", d: "Değerlendirdiğimiz kuruma kamera, kilit, söndürücü satmayız. Bulgumuz satış fırsatı değildir." },
+  { t: "Kanıtsız kapanış yok.", d: "Bir bulgu, ne yapıldığı yazılmadan ve kayda geçmeden kapatılamaz." },
+  { t: "Kritik açıkken belge yok.", d: "Puan ne kadar yüksek olursa olsun, açık kritik bulgu varken belge verilmez." },
+  { t: "Veri kurumundur.", d: "KVKK'ya uygun saklanır; bir kurum başka kurumun hiçbir verisini göremez." },
+];
+
+function Icon({ name }: { name: string }) {
+  const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.6, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  return (
+    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+      {name === "scan" && <><path {...p} d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path {...p} d="M7 12h10" /></>}
+      {name === "score" && <><path {...p} d="M5 19V11M12 19V5M19 19v-5" /></>}
+      {name === "check" && <><rect {...p} x="4" y="4" width="16" height="16" rx="2" /><path {...p} d="m8 12 3 3 5-6" /></>}
+      {name === "pulse" && <path {...p} d="M3 12h4l2-5 4 10 2-5h6" />}
+      {name === "bell" && <><path {...p} d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" /><path {...p} d="M10 20a2 2 0 0 0 4 0" /></>}
+      {name === "badge" && <><circle {...p} cx="12" cy="9" r="5" /><path {...p} d="m9 13-1.5 7L12 18l4.5 2L15 13" /></>}
+    </svg>
+  );
+}
 
 export default function Home() {
   return (
-    <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 56 }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-        <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
-        {firebaseConfigured() ? (
-          <Link href="/giris" className="btn btn-ink" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Giriş yap</Link>
-        ) : (
-          <span className="label">Sürüm {CHECKLIST_VERSION} · demo</span>
-        )}
+    <div className={s.page}>
+      <Reveal />
+      <header className={s.nav}>
+        <Link href="/" className={s.brand}>risk avcısı<span>.</span></Link>
+        <nav aria-label="Sayfa">
+          <a href="#nasil">Nasıl çalışır</a>
+          <a href="#kimler">Kimler için</a>
+          <a href="#belge">Belge</a>
+          <a href="#pilot">Pilot</a>
+        </nav>
+        <Link href="/giris" className={s.navBtn}>Giriş</Link>
       </header>
 
-      <h1 style={{ fontSize: "clamp(48px, 9vw, 92px)", lineHeight: 0.95 }}>
-        Riski bul.<br />Kapat.<br /><span style={{ color: "var(--signal)" }}>Kanıtla.</span>
-      </h1>
-
-      <section className="section" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 32 }}>
-        {[
-          { no: "01", t: "Saha taraması", d: "Telefonda, madde madde. İnternet yoksa da çalışır.", href: "/saha", b: "Taramayı aç" },
-          { no: "02", t: "Okul paneli", d: "Puan, kampüsler, belge durumu. Sahadaki her cevap anında görünür.", href: "/panel", b: "Paneli aç" },
-          { no: "03", t: "Eylemler", d: "Bulguya sorumlu ata, kanıtla kapat. Geciken iş kırmızıya döner.", href: "/eylemler", b: "Eylemleri aç" },
-          { no: "04", t: "Rapor", d: "Kuruma verilecek imzalı rapor. Tek tuşla PDF.", href: "/rapor", b: "Raporu aç" },
-        ].map((x) => (
-          <div key={x.no}>
-            <span className="label">{x.no}</span>
-            <h2 style={{ fontSize: 24, margin: "6px 0 8px" }}>{x.t}</h2>
-            <p className="muted" style={{ margin: "0 0 14px" }}>{x.d}</p>
-            <Link href={x.href} className="btn btn-ink" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>{x.b}</Link>
-          </div>
-        ))}
+      <section className={s.hero}>
+        <div className={s.grid} aria-hidden="true" />
+        <div className={s.glow} aria-hidden="true" />
+        <p className={s.kicker} data-reveal>Okullar, kurumlar ve aileler için risk platformu</p>
+        <h1 data-reveal>
+          Riski bul.<br />Kapat. <span>Kanıtla.</span>
+        </h1>
+        <p className={s.lede} data-reveal>
+          Binanın çevresinden yangın kapısına, çocuk korumadan siber güvenliğe; riski sahada bulur, sorumlusuyla kapatır,
+          deprem anında herkesin durumunu dakikasında gösteririz.
+        </p>
+        <div className={s.ctas} data-reveal>
+          <a href="#pilot" className={s.btnPrimary}>Ücretsiz pilot başvurusu</a>
+          <a href="#nasil" className={s.btnGhost}>Nasıl çalışır ↓</a>
+        </div>
+        <p className={s.note} data-reveal>Risk Avcısı acil yardım hizmeti değildir. Acil durumda 112&apos;yi arayın.</p>
       </section>
 
-      <section className="section">
-        <span className="label">{AREAS.length} alan · {CHECKLIST.length} madde</span>
-        <ol style={{ columns: 2, columnGap: 48, margin: "12px 0 0", padding: 0, listStyle: "none" }}>
-          {AREAS.map((a) => (
-            <li key={a.id} className="row" style={{ breakInside: "avoid" }}>
-              <span>{a.name}</span>
-              <span className="m muted">{String(a.no).padStart(2, "0")}</span>
-            </li>
+      <div className={s.marquee} aria-label="Değerlendirme alanları">
+        <div className={s.track}>
+          {[...AREAS, ...AREAS].map((a, i) => (
+            <span key={i}>{a.name}</span>
           ))}
-        </ol>
+        </div>
+      </div>
+
+      <section className={s.section}>
+        <p className={s.eyebrow} data-reveal>Tek platform</p>
+        <h2 data-reveal>Güvenlik dağınık olmasın.<br />Hepsi tek yerde.</h2>
+        <div className={s.cards}>
+          {FEATURES.map((f) => (
+            <article key={f.t} className={s.card} data-reveal>
+              <span className={s.cardIcon}><Icon name={f.icon} /></span>
+              <h3>{f.t}</h3>
+              <p>{f.d}</p>
+            </article>
+          ))}
+        </div>
       </section>
-    </main>
+
+      <section id="nasil" className={s.storyWrap}>
+        <PhoneStory />
+      </section>
+
+      <section id="kimler" className={s.section}>
+        <p className={s.eyebrow} data-reveal>Kimler için</p>
+        <h2 data-reveal>Aynı yöntem,<br />dört ayrı dünya.</h2>
+        <div className={s.audience}>
+          {AUDIENCES.map((a, i) => (
+            <div key={a.t} data-reveal>
+              <span className={s.num}>0{i + 1}</span>
+              <h3>{a.t}</h3>
+              <p>{a.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className={s.section}>
+        <div className={s.split}>
+          <div>
+            <p className={s.eyebrow} data-reveal>Yöntem</p>
+            <h2 data-reveal>{AREAS.length} alan.<br />{CHECKLIST.length}+ kontrol.</h2>
+            <p className={s.body} data-reveal>
+              Her madde yönetmeliğe ya da standarda dayanır: 6331 sayılı İSG Kanunu, Binaların Yangından Korunması Hakkında
+              Yönetmelik, MEB çocuk güvenliği protokolü, ISO 31000 ve 22301. Her bulgu olasılık ve şiddetle puanlanır,
+              kapanma süresi kendiliğinden belirlenir.
+            </p>
+            <ul className={s.levels} data-reveal>
+              <li><span className={s.lvKritik} />Kritik <em>7 gün</em></li>
+              <li><span className={s.lvYuksek} />Yüksek <em>30 gün</em></li>
+              <li><span className={s.lvOrta} />Orta <em>90 gün</em></li>
+            </ul>
+          </div>
+          <ol className={s.areas}>
+            {AREAS.map((a) => (
+              <li key={a.id} data-reveal>
+                <span>{String(a.no).padStart(2, "0")}</span>
+                {a.name}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      <section id="belge" className={s.section}>
+        <p className={s.eyebrow} data-reveal>Belge</p>
+        <h2 data-reveal>Bayrak asmak kolay.<br />Hak etmek değil.</h2>
+        <div className={s.certs}>
+          <div data-reveal><span>Temel</span><strong>60+</strong><p>Açık kritik bulgu yok.</p></div>
+          <div data-reveal><span>İleri</span><strong>75+</strong><p>Son 12 ayda tatbikat yapılmış.</p></div>
+          <div data-reveal className={s.certTop}><span>Örnek</span><strong>90+</strong><p>Hiçbir alan 70&apos;in altında değil, Nabız test edilmiş.</p></div>
+        </div>
+      </section>
+
+      <section className={s.section}>
+        <p className={s.eyebrow} data-reveal>İlkelerimiz</p>
+        <h2 data-reveal>Pazarlık etmediğimiz dört şey.</h2>
+        <div className={s.rules}>
+          {RULES.map((r) => (
+            <div key={r.t} data-reveal>
+              <h3>{r.t}</h3>
+              <p>{r.d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section id="pilot" className={s.pilot}>
+        <div className={s.glow2} aria-hidden="true" />
+        <div className={s.pilotInner}>
+          <div>
+            <p className={s.eyebrow} data-reveal>Pilot programı</p>
+            <h2 data-reveal>İlk değerlendirme<br />bizden.</h2>
+            <p className={s.body} data-reveal>
+              Sınırlı sayıda okul ve kurumla ücretsiz pilot yapıyoruz: saha taraması, rapor, bir dönem eylem takibi ve bir Nabız
+              tatbikatı. Karşılığında dürüst geri bildiriminizi istiyoruz.
+            </p>
+          </div>
+          <PilotForm />
+        </div>
+      </section>
+
+      <footer className={s.footer}>
+        <span className={s.brand}>risk avcısı<span>.</span></span>
+        <p>Riski bul. Kapat. Kanıtla.</p>
+        <p className={s.small}>Risk Avcısı resmi denetimlerin, yapı güvenliği incelemesinin ya da iş güvenliği uzmanı değerlendirmesinin yerine geçmez. Acil durumda 112&apos;yi arayın.</p>
+        <p className={s.small}>© {new Date().getFullYear()} Risk Avcısı</p>
+      </footer>
+    </div>
   );
 }

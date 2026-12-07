@@ -105,6 +105,17 @@ service cloud.firestore {
       }
     }
 
+    // Tanıtım sitesindeki pilot başvuruları: herkes gönderebilir, kimse okuyamaz (konsoldan okunur).
+    match /basvurular/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['ad', 'kurum', 'tur', 'telefon', 'eposta', 'not', 'createdAt'])
+                    && request.resource.data.ad is string && request.resource.data.ad.size() >= 2 && request.resource.data.ad.size() <= 120
+                    && request.resource.data.kurum is string && request.resource.data.kurum.size() >= 2 && request.resource.data.kurum.size() <= 200
+                    && request.resource.data.telefon is string && request.resource.data.telefon.size() <= 40
+                    && request.resource.data.eposta is string && request.resource.data.eposta.size() <= 200
+                    && request.resource.data.not is string && request.resource.data.not.size() <= 1000
+                    && request.resource.data.tur in ['okul', 'kurum', 'kobi', 'diger'];
+    }
+
     // Tanımlanmamış her yol kapalı.
     match /{document=**} {
       allow read, write: if false;
