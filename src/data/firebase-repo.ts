@@ -58,6 +58,7 @@ export function firebase() {
         ? initializeFirestore(app, {})
         : initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
     auth = getAuth(app);
+    auth.languageCode = "tr"; // doğrulama ve şifre e-postaları Türkçe gitsin
   }
   return { app: app!, db: db!, auth: auth! };
 }

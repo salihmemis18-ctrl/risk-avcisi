@@ -99,7 +99,9 @@ function Respond({ m, ev, say }: { m: Membership; ev: NabizEvent; say: (t: strin
 
   async function send(status: NabizStatus) {
     const { respond } = await import("@/data/nabiz");
-    await respond(m.orgId, ev.id, { uid: m.uid, name: m.name, role: m.role, status, note: note.trim() || undefined, siteIds: m.siteIds });
+    respond(m.orgId, ev.id, { uid: m.uid, name: m.name, role: m.role, status, note: note.trim() || undefined, siteIds: m.siteIds }).catch(() =>
+      say("Durumun gönderilemedi. Bağlantını kontrol edip tekrar seç."),
+    );
     setMine({ uid: m.uid, name: m.name, role: m.role, status, at: new Date().toISOString(), siteIds: m.siteIds });
     say(status === "guvende" ? "Güvende olduğun bildirildi" : "Durumun ekibe bildirildi");
   }
@@ -148,7 +150,9 @@ function ClassForm({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites
     if (!siteId) return setErr("Kampüs seç.");
     setErr(null);
     const { reportClass } = await import("@/data/nabiz");
-    await reportClass(m.orgId, ev.id, { siteId, className: cls, present: p, total: t, pickup: pickup.trim() || undefined, teacher: m.name });
+    reportClass(m.orgId, ev.id, { siteId, className: cls, present: p, total: t, pickup: pickup.trim() || undefined, teacher: m.name }).catch(() =>
+      say("Yoklama gönderilemedi. Tekrar dene."),
+    );
     say(`${cls} yoklaması gönderildi`);
   }
 

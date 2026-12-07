@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AREA_BY_ID, itemsFor } from "@/core/checklist";
 import { LEVEL_LABEL, riskLevel } from "@/core/scoring";
 import type { Answer, AnswerStatus, Scale } from "@/core/types";
@@ -47,17 +47,18 @@ export default function SahaPage() {
   const online = useOnline();
   const items = useMemo(() => (data?.assessment ? itemsFor(data.assessment.segment) : []), [data?.assessment?.segment]);
   const [index, setIndex] = useState<number | null>(null);
+  const openedFor = useRef<string | null>(null);
 
   // İlk açılışta ilk cevaplanmamış maddeye git.
   useEffect(() => {
-    if (!data?.assessment || index !== null) return;
+    // İlk açılışta ve kampüs ya da tarama değişince ilk cevaplanmamış maddeye git.
+    const key = data?.assessment ? `${data.site.id}:${data.assessment.id}` : null;
+    if (!data?.assessment || !key || openedFor.current === key) return;
+    openedFor.current = key;
     const answers = data.assessment.answers;
     const first = items.findIndex((i) => !answers[i.id]);
     setIndex(first === -1 ? 0 : first);
-  }, [data, items, index]);
-
-  // Kampüs değişince ilk cevaplanmamış maddeden başla.
-  useEffect(() => setIndex(null), [data?.site.id]);
+  }, [data, items]);
 
   const item = index === null ? undefined : items[index];
   const saved = item && data?.assessment ? data.assessment.answers[item.id] : undefined;

@@ -110,6 +110,53 @@ export default function KurulumPage() {
         <span className="muted">{email}</span>
         <button type="button" onClick={() => void signOut()}>Çıkış yap</button>
       </div>
+      <DeleteBareAccount />
     </main>
+  );
+}
+
+/** Kurumu olmayan kullanıcı da hesabını silebilmeli (mağaza şartı). */
+function DeleteBareAccount() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (!open)
+    return (
+      <div className={styles.links}>
+        <button type="button" onClick={() => setOpen(true)}>Hesabımı sil</button>
+      </div>
+    );
+  return (
+    <form
+      className={styles.form}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setBusy(true);
+        setErr(null);
+        try {
+          const auth = await import("firebase/auth");
+          const u = firebase().auth.currentUser;
+          if (!u) return;
+          await auth.reauthenticateWithCredential(u, auth.EmailAuthProvider.credential(u.email ?? "", password));
+          await auth.deleteUser(u);
+          window.location.href = "/";
+        } catch (x) {
+          const code = (x as { code?: string }).code;
+          setErr(code === "auth/invalid-credential" || code === "auth/wrong-password" ? "Şifre hatalı." : "Hesap silinemedi.");
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <p>Hesabın kalıcı olarak silinir. Onaylamak için şifreni gir.</p>
+      <label>
+        <span className="label">Şifre</span>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+      </label>
+      {err && <p className="signal" role="alert">{err}</p>}
+      <button type="submit" className="btn btn-danger" disabled={busy || !password}>{busy ? "Siliniyor…" : "Hesabımı kalıcı olarak sil"}</button>
+      <button type="button" className="btn" onClick={() => setOpen(false)}>Vazgeç</button>
+    </form>
   );
 }

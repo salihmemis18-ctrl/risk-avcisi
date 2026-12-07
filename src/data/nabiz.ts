@@ -94,13 +94,16 @@ export async function respond(
     siteIds: p.siteIds,
     ...(p.note ? { note: p.note.slice(0, 300) } : {}),
   };
-  // Çevrimdışıyken de sıraya alınır; arayüz beklemez.
-  void setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "responses", p.uid), r);
+  // Çevrimdışıyken de sıraya alınır; arayüz beklemez. Sunucu reddederse çağıran haberdar olur.
+  return setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "responses", p.uid), r);
 }
 
 export async function reportClass(orgId: string, eventId: string, r: Omit<ClassReport, "id" | "at">) {
   const id = `${r.siteId}__${r.className}`.replace(/[\/\s]+/g, "_");
-  void setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "classes", id), { ...r, at: new Date().toISOString() });
+  return setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "classes", id), {
+    ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)),
+    at: new Date().toISOString(),
+  });
 }
 
 export const STATUS_LABEL: Record<NabizStatus, string> = {
