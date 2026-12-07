@@ -52,4 +52,4 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 /** Demo'da seçilebilen roller. */
-export const DEMO_ROLES: Role[] = ["org_admin", "site_admin", "assessor", "staff"];
+export const DEMO_ROLES: Role[] = ["org_admin", "site_admin", "assessor", "staff", "guardian"];

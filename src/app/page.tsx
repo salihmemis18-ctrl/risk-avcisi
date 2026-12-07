@@ -59,6 +59,7 @@ export default function Home() {
           <a href="#kimler">Kimler için</a>
           <a href="#belge">Seviyeler</a>
           <a href="#pilot">Pilot</a>
+          <Link href="/demo">Tanıtım</Link>
         </nav>
         <Link href="/giris" className={s.navBtn}>Giriş</Link>
       </header>
@@ -76,7 +77,7 @@ export default function Home() {
         </p>
         <div className={s.ctas} data-reveal>
           <a href="#pilot" className={s.btnPrimary}>Ücretsiz pilot başvurusu</a>
-          <a href="#nasil" className={s.btnGhost}>Nasıl çalışır ↓</a>
+          <Link href="/demo" className={s.btnGhost}>Tanıtımı gez →</Link>
         </div>
         <p className={s.note} data-reveal>Risk Avcısı acil yardım hizmeti değildir. Acil durumda 112&apos;yi arayın.</p>
       </section>

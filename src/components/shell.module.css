@@ -53,3 +53,9 @@
   .layout { display: block; }
   .wrap { padding: 0; max-width: none; }
 }
+
+.demoBar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 20px; border-bottom: 1px solid var(--rule); background: rgba(226, 84, 28, 0.08); font-size: 14px; }
+.demoTag { font-family: var(--f-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: var(--signal); color: #111; }
+.demoBar select { appearance: none; background: transparent; border: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; padding: 4px 0; }
+.demoBar select option { color: #111; }
+.demoBar button { margin-left: auto; background: none; border: none; color: var(--muted-2); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }

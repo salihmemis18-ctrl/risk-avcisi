@@ -8,6 +8,8 @@ import { roleLabel } from "@/core/terms";
 import type { NabizEvent, Role } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
+import { firebaseConfigured } from "@/data/firebase-repo";
+import { exitDemo } from "@/data/mode";
 import { allowed, useAuth } from "./AuthProvider";
 import Icon, { type IconName } from "./Icon";
 import styles from "./shell.module.css";
@@ -43,7 +45,7 @@ export function useActiveNabiz(m: Membership | null) {
   const { demo } = useAuth();
   const [events, setEvents] = useState<NabizEvent[]>([]);
   useEffect(() => {
-    if (!m || demo) return;
+    if (!m) return;
     let off: (() => void) | undefined;
     let cancelled = false;
     void import("@/data/nabiz").then(({ watchActive }) => {
@@ -58,7 +60,7 @@ export function useActiveNabiz(m: Membership | null) {
       cancelled = true;
       off?.();
     };
-  }, [m?.orgId, demo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [m?.orgId, demo, m?.role]); // eslint-disable-line react-hooks/exhaustive-deps
   return events;
 }
 
@@ -137,6 +139,8 @@ export default function Shell({
           )}
         </header>
 
+        {auth.demo && m && <DemoBar role={m.role} onRole={auth.setDemoRole} />}
+
         {live.length > 0 && active !== "nabiz" && (
           <Link href="/nabiz" className={`${styles.banner} ${live[0].kind === "gercek" ? styles.bannerReal : ""}`}>
             <span className={styles.pulse} aria-hidden="true" />
@@ -166,6 +170,41 @@ export default function Shell({
             <span>Hesap</span>
           </Link>
         </nav>
+      )}
+    </div>
+  );
+}
+
+/** Tanıtım modunda her ekranın üstünde: kimin gözünden bakıldığı ve çıkış. */
+function DemoBar({ role, onRole }: { role: Role; onRole: (r: Role) => void }) {
+  const router = useRouter();
+  const live = firebaseConfigured();
+  return (
+    <div className={styles.demoBar}>
+      <span className={styles.demoTag}>Tanıtım</span>
+      <label>
+        <span className="sr">Kimin gözünden</span>
+        <select
+          value={role}
+          onChange={(e) => {
+            const r = e.target.value as Role;
+            onRole(r);
+            router.push(r === "guardian" ? "/nabiz" : r === "assessor" ? "/saha" : "/panel");
+          }}
+        >
+          {DEMO_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]} gözünden</option>)}
+        </select>
+      </label>
+      {live && (
+        <button
+          type="button"
+          onClick={() => {
+            exitDemo();
+            window.location.href = "/";
+          }}
+        >
+          Tanıtımdan çık
+        </button>
       )}
     </div>
   );

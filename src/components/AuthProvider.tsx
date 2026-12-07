@@ -12,7 +12,8 @@ import type { Role } from "@/core/types";
 import { firebase, firebaseConfigured, loadMembership, type Membership } from "@/data/firebase-repo";
 import { acceptInvite, myInvite, type Invite } from "@/data/team";
 import { DEMO_REF } from "@/data";
-import { useRole } from "./session";
+import { demoActive } from "@/data/mode";
+import { DEMO_USER, useRole } from "./session";
 
 export type Status = "loading" | "signedOut" | "verify" | "noOrg" | "ready" | "error";
 
@@ -46,9 +47,18 @@ function explain(e: unknown): string {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const demo = !firebaseConfigured();
+  // Demo modu tarayıcıda belirlenir (canlı sitede de "Demoyu incele" ile açılır).
+  const [demo, setDemo] = useState(!firebaseConfigured());
+  const [modeKnown, setModeKnown] = useState(!firebaseConfigured());
   const [demoRole, setDemoRole] = useRole();
   const [status, setStatus] = useState<Status>(demo ? "ready" : "loading");
+  useEffect(() => {
+    if (demoActive()) {
+      setDemo(true);
+      setStatus("ready");
+    }
+    setModeKnown(true);
+  }, []);
   const [membership, setMembership] = useState<Membership | null>(null);
   const [invite, setInvite] = useState<Invite | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -90,21 +100,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (demo) return;
+    if (!modeKnown || demo) return;
     const { auth } = firebase();
     return onAuthStateChanged(auth, (u) => {
       setUser(u);
       void resolve(u);
     });
-  }, [demo, resolve]);
+  }, [modeKnown, demo, resolve]);
 
   const demoMembership: Membership = {
-    uid: "demo-assessor",
+    uid: `demo-${demoRole}`,
     orgId: DEMO_REF.orgId,
     role: demoRole,
     siteIds: ["kadikoy", "atasehir", "beylikduzu"],
     owner: false,
-    name: "Demo",
+    name: DEMO_USER[demoRole],
     email: "demo",
     classes: ["3-B"],
     orgName: "Örnek Koleji",
@@ -118,7 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     invite,
     error,
     email: demo ? null : (user?.email ?? null),
-    uid: demo ? "demo-assessor" : (user?.uid ?? null),
+    uid: demo ? `demo-${demoRole}` : (user?.uid ?? null),
     refresh: async () => {
       if (demo) return;
       const u = firebase().auth.currentUser;

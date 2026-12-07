@@ -21,17 +21,28 @@ const STATUS: { id: NabizStatus; label: string; cls: string }[] = [
 ];
 
 export default function NabizPage() {
-  const { demo } = useAuth();
+  return <Shell active="nabiz">{(m) => <Nabiz m={m} />}</Shell>;
+}
+
+/** Tanıtımda her rol, tatbikatı kendisi başlatıp ekranın nasıl değiştiğini görebilir. */
+function DemoStart({ m }: { m: Membership }) {
   return (
-    <Shell active="nabiz">
-      {(m) =>
-        demo ? (
-          <div className={s.empty}><b>Nabız canlı sürümde çalışır</b>Demo modunda olay başlatılamaz.</div>
-        ) : (
-          <Nabiz m={m} />
-        )
-      }
-    </Shell>
+    <div className={s.empty} style={{ marginTop: 16, textAlign: "left", display: "flex", flexDirection: "column", gap: 6 }}>
+      <b>Tanıtım: bir tatbikat başlat</b>
+      Gerçekte tatbikatı müdür başlatır. Burada {m.role === "guardian" ? "velinin" : "bu rolün"} ekranının deprem anında nasıl göründüğünü görmek için başlatabilirsin.
+      Örnek kişilerin cevapları birkaç saniye içinde gelir.
+      <button
+        type="button"
+        className="btn btn-signal"
+        style={{ marginTop: 12, alignSelf: "flex-start" }}
+        onClick={async () => {
+          const { startEvent } = await import("@/data/nabiz");
+          await startEvent(m.orgId, { kind: "tatbikat", title: "Deprem tatbikatı", siteIds: [], uid: "demo-site_admin", name: "Kampüs Müdürü" });
+        }}
+      >
+        Tatbikatı başlat
+      </button>
+    </div>
   );
 }
 
@@ -44,6 +55,7 @@ function useSites(m: Membership) {
 }
 
 function Nabiz({ m }: { m: Membership }) {
+  const { demo } = useAuth();
   const live = useActiveNabiz(m);
   const sites = useSites(m);
   const ev = live[0];
@@ -79,6 +91,7 @@ function Nabiz({ m }: { m: Membership }) {
             </p>
           </header>
           {allowed(m, "nabiz.start") && <StartForm m={m} sites={sites} say={say} />}
+          {!allowed(m, "nabiz.start") && demo && <DemoStart m={m} />}
         </>
       )}
       {allowed(m, "nabiz.board") && <History m={m} />}

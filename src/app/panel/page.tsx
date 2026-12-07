@@ -17,7 +17,7 @@ import HazardCard from "@/components/HazardCard";
 const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", dogrulama: "Onay bekliyor", kapandi: "Kapandı" } as const;
 
 export default function PanelPage() {
-  const { membership } = useAuth();
+  const { membership, demo } = useAuth();
   const { org, rows, error, loaded, reload } = useOrgData(membership?.orgId, membership ? visibleSites(membership) : undefined);
   const [selected, setSelected] = useSelectedSite();
 
@@ -60,7 +60,7 @@ export default function PanelPage() {
               <div><span className="label">Hazırlık seviyesi</span><strong>{CERT_LABEL[s.cert.level]}</strong></div>
             </section>
 
-            <HazardCard site={row.site} orgId={org.id} canEdit={allowed(m, "org.manage")} onSaved={reload} compact />
+            <HazardCard site={row.site} orgId={org.id} canEdit={allowed(m, "org.manage") && !demo} onSaved={reload} compact />
 
             <section className="section">
               <h2 className={styles.h2}>{t.Sites}</h2>

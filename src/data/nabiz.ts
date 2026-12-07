@@ -19,11 +19,14 @@ import {
 } from "firebase/firestore";
 import type { ClassReport, NabizEvent, NabizKind, NabizResponse, NabizStatus, Role } from "@/core/types";
 import { firebase } from "./firebase-repo";
+import { demoActive } from "./mode";
+import * as demo from "./nabiz-demo";
 
 const evCol = (orgId: string) => collection(firebase().db, "orgs", orgId, "nabiz");
 
 /** Etkin olayları canlı dinler. */
 export function watchActive(orgId: string, cb: (events: NabizEvent[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  if (demoActive()) return demo.watchActive(orgId, cb);
   return onSnapshot(
     query(evCol(orgId), where("active", "==", true)),
     (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<NabizEvent, "id">), id: d.id }))),
@@ -33,12 +36,14 @@ export function watchActive(orgId: string, cb: (events: NabizEvent[]) => void, o
 
 /** Son olaylar (geçmiş). */
 export function watchRecent(orgId: string, cb: (events: NabizEvent[]) => void): Unsubscribe {
+  if (demoActive()) return demo.watchRecent(orgId, cb);
   return onSnapshot(query(evCol(orgId), orderBy("startedAt", "desc"), limit(10)), (s) =>
     cb(s.docs.map((d) => ({ ...(d.data() as Omit<NabizEvent, "id">), id: d.id }))),
   );
 }
 
 export function watchResponses(orgId: string, eventId: string, cb: (r: NabizResponse[]) => void): Unsubscribe {
+  if (demoActive()) return demo.watchResponses(orgId, eventId, cb);
   return onSnapshot(collection(firebase().db, "orgs", orgId, "nabiz", eventId, "responses"), (s) =>
     cb(s.docs.map((d) => ({ ...(d.data() as Omit<NabizResponse, "uid">), uid: d.id }))),
   );
@@ -46,6 +51,7 @@ export function watchResponses(orgId: string, eventId: string, cb: (r: NabizResp
 
 /** Yalnızca kendi cevabını izler (veli ve çalışan herkesin listesini okuyamaz). */
 export function watchMine(orgId: string, eventId: string, uid: string, cb: (r: NabizResponse | null) => void): Unsubscribe {
+  if (demoActive()) return demo.watchMine(orgId, eventId, uid, cb);
   return onSnapshot(
     doc(firebase().db, "orgs", orgId, "nabiz", eventId, "responses", uid),
     (d) => cb(d.exists() ? ({ ...(d.data() as Omit<NabizResponse, "uid">), uid: d.id }) : null),
@@ -54,6 +60,7 @@ export function watchMine(orgId: string, eventId: string, uid: string, cb: (r: N
 }
 
 export function watchClasses(orgId: string, eventId: string, cb: (r: ClassReport[]) => void): Unsubscribe {
+  if (demoActive()) return demo.watchClasses(orgId, eventId, cb);
   return onSnapshot(collection(firebase().db, "orgs", orgId, "nabiz", eventId, "classes"), (s) =>
     cb(s.docs.map((d) => ({ ...(d.data() as Omit<ClassReport, "id">), id: d.id }))),
   );
@@ -63,6 +70,7 @@ export async function startEvent(
   orgId: string,
   p: { kind: NabizKind; title: string; siteIds: string[]; uid: string; name: string },
 ): Promise<string> {
+  if (demoActive()) return demo.startEvent(orgId, p);
   const ref = doc(evCol(orgId));
   const ev: Omit<NabizEvent, "id"> = {
     kind: p.kind,
@@ -78,6 +86,7 @@ export async function startEvent(
 }
 
 export async function endEvent(orgId: string, eventId: string) {
+  if (demoActive()) return demo.endEvent(orgId, eventId);
   await updateDoc(doc(evCol(orgId), eventId), { active: false, endedAt: new Date().toISOString() });
 }
 
@@ -86,6 +95,7 @@ export async function respond(
   eventId: string,
   p: { uid: string; name: string; role: Role; status: NabizStatus; note?: string; siteIds: string[] },
 ) {
+  if (demoActive()) return demo.respond(orgId, eventId, p);
   const r: Omit<NabizResponse, "uid"> = {
     name: p.name,
     role: p.role,
@@ -99,6 +109,7 @@ export async function respond(
 }
 
 export async function reportClass(orgId: string, eventId: string, r: Omit<ClassReport, "id" | "at">) {
+  if (demoActive()) return demo.reportClass(orgId, eventId, r);
   const id = `${r.siteId}__${r.className}`.replace(/[\/\s]+/g, "_");
   return setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "classes", id), {
     ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)),

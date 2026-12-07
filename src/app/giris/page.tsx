@@ -179,6 +179,7 @@ export default function GirisPage() {
           {mode === "giris" ? "Hesabın yok mu? Oluştur" : "Hesabın var mı? Giriş yap"}
         </button>
         {mode === "giris" && <button type="button" onClick={reset}>Şifremi unuttum</button>}
+        <Link href="/demo">Giriş yapmadan tanıtımı gez</Link>
       </div>
     </main>
   );
