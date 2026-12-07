@@ -128,7 +128,10 @@ export default function PanelPage() {
             <section className="section">
               <div className={styles.sectionHead}>
                 <h2 className={styles.h2}>Açık bulgular <span className="m muted" style={{ fontSize: 15 }}>{open.length}</span></h2>
-                <Link href="/eylemler">Eylemlere git →</Link>
+                <span style={{ display: "flex", gap: 16 }}>
+                  {allowed(m, "report.view") && rows.length > 1 && <Link href="/ozet">Yönetici özeti →</Link>}
+                  <Link href="/eylemler">Eylemlere git →</Link>
+                </span>
               </div>
               {(() => {
                 const waiting = open.filter((f) => f.state === "dogrulama").length;

@@ -88,6 +88,7 @@ td button.linklike { background: none; border: none; padding: 0; text-decoration
 
 /* Yazdırma: açık tema, mürekkep tasarrufu */
 @media print {
+  .no-print { display: none !important; }
   :root { --paper: #fff; --paper-2: #f4f2ed; --paper-3: #eee; --ink: #141414; --muted: #555; --muted-2: #333; --rule: #ddd; --rule-2: #bbb; --signal-text: #c2410c; color-scheme: light; }
   .btn-ink { background: #141414; color: #fff !important; }
 }

@@ -15,13 +15,14 @@ import { allowed, useAuth } from "./AuthProvider";
 import Icon, { type IconName } from "./Icon";
 import styles from "./shell.module.css";
 
-export type NavKey = "panel" | "saha" | "eylemler" | "nabiz" | "rapor" | "ekip" | "kurum" | "profil";
+export type NavKey = "panel" | "saha" | "eylemler" | "nabiz" | "rapor" | "ozet" | "ekip" | "kurum" | "profil";
 
 const NAV: { key: NavKey; href: string; label: string; icon: IconName; need: Action | Action[] }[] = [
   { key: "panel", href: "/panel", label: "Genel bakış", icon: "home", need: "panel.view" },
   { key: "saha", href: "/saha", label: "Saha taraması", icon: "scan", need: "saha.answer" },
   { key: "eylemler", href: "/eylemler", label: "Eylemler", icon: "check", need: "finding.view" },
   { key: "nabiz", href: "/nabiz", label: "Nabız", icon: "pulse", need: ["nabiz.respond", "guardian.view"] },
+  { key: "ozet", href: "/ozet", label: "Yönetici özeti", icon: "shield", need: "org.manage" },
   { key: "rapor", href: "/rapor", label: "Rapor", icon: "doc", need: "report.view" },
   { key: "ekip", href: "/ekip", label: "Ekip", icon: "team", need: "team.manage" },
   { key: "kurum", href: "/kurum", label: "Ayarlar", icon: "building", need: "org.manage" },
@@ -182,7 +183,7 @@ function DemoBar({ m, onRole }: { m: Membership; onRole: (r: Role) => void }) {
   const live = firebaseConfigured();
   const home = (r: Role) => (r === "guardian" ? "/nabiz" : r === "assessor" ? "/saha" : "/panel");
   return (
-    <div className={styles.demoBar}>
+    <div className={`${styles.demoBar} no-print`}>
       <span className={styles.demoTag}>Tanıtım</span>
       <label>
         <span className="sr">Kurum türü</span>

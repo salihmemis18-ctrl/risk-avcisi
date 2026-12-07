@@ -243,3 +243,26 @@ describe("kurum türüne göre metinler", () => {
     expect(f.title).toMatch(/mobbing/);
   });
 });
+
+describe("yönetici özeti", () => {
+  it("kritik önce gelir, hüküm cümlesi ve CSV doğru", async () => {
+    const { portfolio, verdict, findingsCsv } = await import("./portfolio");
+    const bad = make((id) => (id === "yangin.04" ? "uygun_degil" : id === "afet.01" ? "kismen" : "uygun"));
+    const good = make(() => "uygun");
+    const site = (id: string, name: string, headcount?: number) => ({ id, orgId: "o", name, headcount });
+    const rows = [
+      { site: site("a", "A kampüsü", 100), evidence: {}, s: summarize(bad, {}, NOW) },
+      { site: site("b", "B kampüsü", 300), evidence: { lastDrillAt: "2026-05-01T00:00:00Z" }, s: summarize(good, { lastDrillAt: "2026-05-01T00:00:00Z" }, NOW) },
+    ];
+    const p = portfolio(rows, NOW);
+    expect(p.openCritical).toBe(1);
+    expect(p.priorities[0].finding.level).toBe("kritik");
+    expect(p.ranking[0].site.id).toBe("a");
+    expect(p.noDrill.map((x) => x.id)).toEqual(["a"]);
+    expect(p.avgScore).toBeGreaterThan(rows[0].s.overall!);
+    expect(verdict(p, "kampüs")).toMatch(/A kampüsü/);
+    const csv = findingsCsv(rows, (a) => a);
+    expect(csv.startsWith("﻿Yer;Alan;Bulgu")).toBe(true);
+    expect(csv.split("\r\n").length).toBe(1 + rows[0].s.findings.length);
+  });
+});
