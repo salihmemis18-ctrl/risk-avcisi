@@ -102,7 +102,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     uid: "demo-assessor",
     orgId: DEMO_REF.orgId,
     role: demoRole,
-    siteIds: [],
+    siteIds: ["kadikoy", "atasehir", "beylikduzu"],
     owner: false,
     name: "Demo",
     email: "demo",

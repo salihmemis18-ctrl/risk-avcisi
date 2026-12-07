@@ -7,7 +7,8 @@ import { getRepo } from "@/data";
 import type { Membership } from "@/data/firebase-repo";
 import Shell, { useToast } from "@/components/Shell";
 import Icon from "@/components/Icon";
-import { useAuth } from "@/components/AuthProvider";
+import { allowed, useAuth } from "@/components/AuthProvider";
+import { Redirect } from "@/components/EmptyOrg";
 import s from "../app.module.css";
 
 type Member = import("@/data/team").Member;
@@ -23,7 +24,9 @@ export default function EkipPage() {
   return (
     <Shell active="ekip">
       {(m) =>
-        demo ? (
+        !allowed(m, "team.manage") ? (
+          <Redirect to="/profil" />
+        ) : demo ? (
           <div className={s.empty}><b>Ekip yönetimi canlı sürümde</b>Demo modunda davet gönderilemez.</div>
         ) : (
           <Ekip m={m} />

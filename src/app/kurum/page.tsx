@@ -8,7 +8,8 @@ import { getRepo } from "@/data";
 import type { Membership } from "@/data/firebase-repo";
 import Shell, { useToast } from "@/components/Shell";
 import Icon from "@/components/Icon";
-import { useAuth } from "@/components/AuthProvider";
+import { allowed, useAuth } from "@/components/AuthProvider";
+import { Redirect } from "@/components/EmptyOrg";
 import { useSelectedSite } from "@/components/session";
 import s from "../app.module.css";
 
@@ -18,7 +19,7 @@ export default function KurumPage() {
   const { demo } = useAuth();
   return (
     <Shell active="kurum">
-      {(m) => (demo ? <div className={s.empty}><b>Kurum ayarları canlı sürümde</b>Demo modunda değiştirilemez.</div> : <Kurum m={m} />)}
+      {(m) => (!allowed(m, "org.manage") ? <Redirect to="/profil" /> : demo ? <div className={s.empty}><b>Kurum ayarları canlı sürümde</b>Demo modunda değiştirilemez.</div> : <Kurum m={m} />)}
     </Shell>
   );
 }

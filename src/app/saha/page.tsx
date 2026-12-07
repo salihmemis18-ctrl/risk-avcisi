@@ -112,6 +112,7 @@ export default function SahaPage() {
     );
   if (!data || !data.assessment || !item || index === null) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
 
+  const assessment = data.assessment;
   const area = AREA_BY_ID[item.area];
   const inArea = items.filter((i) => i.area === item.area);
   const posInArea = inArea.findIndex((i) => i.id === item.id) + 1;
@@ -120,8 +121,6 @@ export default function SahaPage() {
   const effL = status === "kismen" ? (Math.max(1, likelihood - 1) as Scale) : likelihood;
   const score = effL * severity;
   const risk = riskLevel(score);
-
-  const assessment = data.assessment;
 
   async function saveAndNext() {
     if (!data || !assessment || !item || !status || !m) return;
