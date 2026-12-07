@@ -104,9 +104,9 @@ export default function Home() {
             <span>Kaynak: MEB, “Asrın Gayreti: Maarifin İyileştirici Gücü” raporu, 2026</span>
           </div>
           <div data-reveal>
-            <strong>485</strong>
-            <p>Türkiye Deprem Tehlike Haritası’ndaki diri fay segmenti. Deprem beklenmeyen bölge yok denecek kadar az.</p>
-            <span>Kaynak: AFAD, Türkiye Deprem Tehlike Haritası</span>
+            <strong>700</strong>
+            <p>Türkiye’de bilinen diri fay sayısı. 2013’teki haritada bu sayı 485’ti.</p>
+            <span>Kaynak: MTA, Türkiye Diri Fay Haritası 2026</span>
           </div>
         </div>
       </section>
