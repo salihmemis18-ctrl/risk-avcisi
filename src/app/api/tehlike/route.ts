@@ -36,6 +36,7 @@ export async function GET(req: Request) {
       const list = await search(foldTr(ilce));
       hit = list.find((d) => same(d.admin2, ilce) && (!il || same(d.admin1, il))) ?? list.find((d) => same(d.admin2, ilce));
     }
+    const fallback = !hit && !!ilce;
     if (!hit && il) {
       const list = await search(foldTr(il));
       hit = list.find((d) => same(d.admin1, il) && !d.admin2);
@@ -51,7 +52,7 @@ export async function GET(req: Request) {
       if (HAZARD_ORDER.includes(code)) levels[code] = row.hazardlevel.mnemonic as HazardLevel;
     }
     return NextResponse.json(
-      { code: hit.code, name: [hit.admin2, hit.admin1].filter(Boolean).join(", "), levels },
+      { code: hit.code, name: [hit.admin2, hit.admin1].filter(Boolean).join(", "), levels, fallback },
       { headers: { "Cache-Control": `public, s-maxage=${DAY}` } },
     );
   } catch {

@@ -78,6 +78,7 @@ export function Levels({ hz, compact }: { hz: SiteHazards; compact?: boolean }) 
       </ul>
       <p className={s.src}>
         Kaynak: {eq ? `${TDTH_CREDIT}, 475 yıllık PGA` : ""}{eq && hz.thinkhazard ? "; " : ""}{hz.thinkhazard ? THINKHAZARD_CREDIT : ""}.
+        {hz.thinkhazard && " Bölgesel bir modeldir; dere yatağı, eğim gibi yerel durumlar sahada ayrıca değerlendirilir."}
         {eq && " Deprem sınıfı, 1996 deprem bölgeleri ivme aralıklarına göre Risk Avcısı yorumudur; resmi derece değildir."}
       </p>
     </>
@@ -91,6 +92,7 @@ function Editor({ site, orgId, onDone, onCancel }: { site: Site; orgId: string; 
   const [th, setTh] = useState(site.hazards?.thinkhazard);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
 
   async function lookup() {
     setErr(null);
@@ -101,6 +103,7 @@ function Editor({ site, orgId, onDone, onCancel }: { site: Site; orgId: string; 
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? "Alınamadı.");
       setTh({ code: j.code, name: j.name, levels: j.levels, fetchedAt: new Date().toISOString() });
+      setNote(j.fallback ? "İlçe bulunamadı; il geneli gösteriliyor. İlçe adının yazımını kontrol edin." : null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Alınamadı.");
     } finally {
@@ -139,6 +142,7 @@ function Editor({ site, orgId, onDone, onCancel }: { site: Site; orgId: string; 
         <label className="field"><span>İlçe</span><input className="input" value={ilce} onChange={(e) => setIlce(e.target.value)} placeholder="Kadıköy" /></label>
       </div>
       <button type="button" className="btn btn-sm" onClick={lookup} disabled={!!busy}>Tehlikeleri getir</button>
+      {note && <p className="signal">{note}</p>}
       {th && <Levels hz={{ thinkhazard: th }} />}
       <label className="field">
         <span>Deprem: TDTH 475 yıllık PGA değeri (g)</span>
