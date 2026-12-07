@@ -24,7 +24,7 @@ export default function KurulumPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
-    if (status === "signedOut") router.replace("/giris");
+    if (status === "signedOut" || status === "error") router.replace("/giris");
     if (status === "ready") router.replace("/panel");
   }, [status, router]);
 

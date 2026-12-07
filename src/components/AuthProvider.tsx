@@ -11,12 +11,14 @@ import { firebase, firebaseConfigured, loadMembership, type Membership } from "@
 import { DEMO_REF } from "@/data";
 import { useRole } from "./session";
 
-type Status = "loading" | "signedOut" | "noOrg" | "ready";
+type Status = "loading" | "signedOut" | "noOrg" | "ready" | "error";
 
 interface AuthState {
   status: Status;
   demo: boolean;
   membership: Membership | null;
+  /** Veritabanına ulaşılamazsa kullanıcıya gösterilecek açıklama. */
+  error: string | null;
   email: string | null;
   uid: string | null;
   refresh: () => Promise<void>;
@@ -32,6 +34,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Status>(demo ? "ready" : "loading");
   const [membership, setMembership] = useState<Membership | null>(null);
   const [user, setUser] = useState<{ uid: string; email: string } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const resolve = useCallback(async (u: { uid: string; email: string } | null) => {
     if (!u) {
@@ -39,13 +42,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStatus("signedOut");
       return;
     }
+    setStatus("loading");
+    setError(null);
     try {
-      const m = await loadMembership(u.uid, u.email);
+      // Veritabanı yoksa Firestore cevap vermeden bekler; 12 saniyede keseriz.
+      const m = await Promise.race([
+        loadMembership(u.uid, u.email),
+        new Promise<never>((_, reject) => setTimeout(() => reject({ code: "timeout" }), 12_000)),
+      ]);
       setMembership(m);
       setStatus(m ? "ready" : "noOrg");
-    } catch {
+    } catch (e) {
+      const code = (e as { code?: string })?.code ?? "";
       setMembership(null);
-      setStatus("noOrg");
+      setError(
+        code === "permission-denied"
+          ? "Giriş başarılı ama veritabanı erişime izin vermedi. Firestore güvenlik kuralları henüz yayınlanmamış olabilir."
+          : code === "timeout" || code === "unavailable" || code === "not-found" || code === "failed-precondition"
+            ? "Giriş başarılı ama veritabanına bağlanılamadı. Firestore veritabanı henüz oluşturulmamış olabilir ya da internet bağlantısı yok."
+            : `Giriş başarılı ama hesap bilgisi okunamadı (${code || "bilinmeyen hata"}).`,
+      );
+      setStatus("error");
     }
   }, []);
 
@@ -73,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     status,
     demo,
     membership: demo ? demoMembership : membership,
+    error,
     email: demo ? null : user?.email ?? null,
     uid: demo ? "demo-assessor" : user?.uid ?? null,
     refresh: async () => {

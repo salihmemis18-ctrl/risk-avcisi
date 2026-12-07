@@ -24,7 +24,7 @@ export function useGuard(): Membership | null {
   const { status, membership } = useAuth();
   const router = useRouter();
   useEffect(() => {
-    if (status === "signedOut") router.replace("/giris");
+    if (status === "signedOut" || status === "error") router.replace("/giris");
     if (status === "noOrg") router.replace("/kurulum");
   }, [status, router]);
   return status === "ready" ? membership : null;

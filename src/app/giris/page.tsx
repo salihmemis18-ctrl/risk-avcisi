@@ -31,7 +31,7 @@ function message(e: unknown) {
 }
 
 export default function GirisPage() {
-  const { status, demo } = useAuth();
+  const { status, demo, error, refresh, signOut } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<"giris" | "kayit">("giris");
   const [name, setName] = useState("");
@@ -85,6 +85,27 @@ export default function GirisPage() {
       setErr(message(x));
     }
   }
+
+  if (status === "loading" && firebase().auth.currentUser)
+    return (
+      <main className={styles.screen}>
+        <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
+        <p className="muted">Hesabın kontrol ediliyor…</p>
+      </main>
+    );
+
+  if (status === "error")
+    return (
+      <main className={styles.screen}>
+        <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
+        <h1>Bağlantı sorunu</h1>
+        <p className="signal" role="alert">{error}</p>
+        <button type="button" className="btn btn-ink" onClick={() => void refresh()}>Tekrar dene</button>
+        <div className={styles.links}>
+          <button type="button" onClick={() => void signOut()}>Çıkış yap</button>
+        </div>
+      </main>
+    );
 
   return (
     <main className={styles.screen}>
