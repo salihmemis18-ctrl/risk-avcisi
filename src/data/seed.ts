@@ -77,3 +77,80 @@ export function sampleSchool(answeredBy: string): SeedSite[] {
 export function emptyAssessment(orgId: string, siteId: string, segment: SegmentId, assessorId: string): Omit<Assessment, "id"> {
   return { orgId, siteId, segment, assessorId, startedAt: new Date().toISOString(), answers: {} };
 }
+
+/** Örnek holding: genel merkez, fabrika, depo. */
+export function sampleCompany(answeredBy: string): SeedSite[] {
+  const hq = seedAnswers("kurum", 5, 1, 0.84, answeredBy);
+  const plant = seedAnswers("kurum", 17, 0.7, 0.66, answeredBy);
+  return [
+    {
+      key: "genel-merkez",
+      site: { name: "Genel merkez", province: "İstanbul", district: "Şişli", headcount: 420 },
+      answers: hq,
+      evidence: { lastDrillAt: "2026-09-18T09:00:00Z", nabizTestedAt: "2026-09-18T09:20:00Z" },
+      findings: {},
+    },
+    {
+      key: "gebze-fabrika",
+      site: { name: "Gebze fabrikası", province: "Kocaeli", district: "Gebze", headcount: 680 },
+      answers: plant,
+      evidence: { lastDrillAt: "2026-04-03T09:00:00Z" },
+      findings: { "teknik.01": { state: "devam", owner: "Bakım şefi", startedAt: "2026-12-02T09:00:00Z", cost: "orta" } },
+    },
+    {
+      key: "hadimkoy-depo",
+      site: { name: "Hadımköy lojistik deposu", province: "İstanbul", district: "Arnavutköy", headcount: 150 },
+      answers: seedAnswers("kurum", 29, 1, 0.6, answeredBy),
+      evidence: {},
+      findings: { "afet.01": { state: "acik", owner: "Depo müdürü", cost: "dusuk" } },
+    },
+  ];
+}
+
+/** Örnek KOBİ: iki şubeli lokanta. */
+export function sampleBusiness(answeredBy: string): SeedSite[] {
+  return [
+    {
+      key: "kadikoy-sube",
+      site: { name: "Kadıköy şubesi", province: "İstanbul", district: "Kadıköy", headcount: 18 },
+      answers: seedAnswers("kobi", 3, 1, 0.78, answeredBy),
+      evidence: { lastDrillAt: "2026-06-10T09:00:00Z" },
+      findings: {},
+    },
+    {
+      key: "besiktas-sube",
+      site: { name: "Beşiktaş şubesi", province: "İstanbul", district: "Beşiktaş", headcount: 12 },
+      answers: seedAnswers("kobi", 13, 0.55, 0.65, answeredBy),
+      evidence: {},
+      findings: {},
+    },
+  ];
+}
+
+/** Örnek aile: tek ev. */
+export function sampleFamily(answeredBy: string): SeedSite[] {
+  return [
+    {
+      key: "evimiz",
+      site: { name: "Evimiz", province: "İstanbul", district: "Üsküdar", headcount: 4 },
+      answers: seedAnswers("ev", 9, 1, 0.6, answeredBy),
+      evidence: {},
+      findings: { "afet.01": { state: "devam", owner: "Baba", startedAt: "2026-12-05T09:00:00Z", cost: "dusuk" } },
+    },
+  ];
+}
+
+export function sampleFor(segment: SegmentId, answeredBy: string): SeedSite[] {
+  if (segment === "kurum") return sampleCompany(answeredBy);
+  if (segment === "kobi") return sampleBusiness(answeredBy);
+  if (segment === "ev") return sampleFamily(answeredBy);
+  return sampleSchool(answeredBy);
+}
+
+/** Tanıtımdaki örnek kurumlar. */
+export const DEMO_ORGS: Record<SegmentId, { id: string; name: string; classes: string[] }> = {
+  okul: { id: "ornek", name: "Örnek Koleji", classes: ["3-B"] },
+  kurum: { id: "ornek-holding", name: "Örnek Holding", classes: ["Muhasebe"] },
+  kobi: { id: "ornek-lokanta", name: "Örnek Lokanta", classes: ["Mutfak"] },
+  ev: { id: "yilmaz-ailesi", name: "Yılmaz ailesi", classes: [] },
+};

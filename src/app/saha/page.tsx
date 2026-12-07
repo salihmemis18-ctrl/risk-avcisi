@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AREA_BY_ID, itemsFor } from "@/core/checklist";
+import { AREA_BY_ID, areaName, itemsFor } from "@/core/checklist";
 import { LEVEL_LABEL, riskLevel } from "@/core/scoring";
 import type { Answer, AnswerStatus, Scale } from "@/core/types";
 import { getRepo } from "@/data";
@@ -15,7 +15,8 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { useGuard } from "@/components/Shell";
 import { visibleSites } from "@/data/firebase-repo";
 import styles from "./saha.module.css";
-import { GUIDE, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
+import { guideFor, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
+import { TERMS } from "@/core/terms";
 
 const STATUSES: { id: AnswerStatus; label: string; key?: "ok" | "partial" | "bad"; fallback: string }[] = [
   { id: "uygun", label: "Uygun", key: "ok", fallback: "Her şey olması gerektiği gibi." },
@@ -99,7 +100,7 @@ export default function SahaPage() {
     return (
       <main className={styles.screen}>
         <span className="label">{data.site.name} · Saha taraması</span>
-        <h1 style={{ fontSize: 26 }}>Bu kampüste henüz tarama yok.</h1>
+        <h1 style={{ fontSize: 26 }}>Bu {TERMS[m.segment].site} için henüz tarama yok.</h1>
         <button
           type="button"
           className="btn btn-signal"
@@ -121,6 +122,7 @@ export default function SahaPage() {
   const posInArea = inArea.findIndex((i) => i.id === item.id) + 1;
   const answeredCount = items.filter((i) => assessment.answers[i.id] && assessment.answers[i.id].status !== "kontrol_edilemedi").length;
   const unchecked = status === "kontrol_edilemedi";
+  const guide = guideFor(item.id, m.segment);
   const needsRisk = status === "uygun_degil" || status === "kismen";
   const effL = status === "kismen" ? (Math.max(1, likelihood - 1) as Scale) : likelihood;
   const score = effL * severity;
@@ -151,7 +153,7 @@ export default function SahaPage() {
             <select
               className={`label ${styles.sitePick}`}
               value={data.site.id}
-              aria-label="Kampüs"
+              aria-label={TERMS[m.segment].Site}
               onChange={(e) => {
                 setIndex(null);
                 setSelected(e.target.value);
@@ -173,7 +175,7 @@ export default function SahaPage() {
             >
               {Array.from(new Set(items.map((i) => i.area))).map((id) => (
                 <option key={id} value={id}>
-                  {String(AREA_BY_ID[id].no).padStart(2, "0")} {AREA_BY_ID[id].name}
+                  {String(AREA_BY_ID[id].no).padStart(2, "0")} {areaName(id, m.segment)}
                 </option>
               ))}
             </select>
@@ -183,17 +185,17 @@ export default function SahaPage() {
         <div className="bar" aria-label={`${answeredCount} / ${items.length} madde`}>
           <div style={{ width: `${(answeredCount / items.length) * 100}%` }} />
         </div>
-        <span className="label">{answeredCount} / {items.length} madde · {area.name}</span>
+        <span className="label">{answeredCount} / {items.length} madde · {areaName(item.area, m.segment)}</span>
       </header>
 
       <Intro />
 
       <section className={styles.question}>
         <h1>{item.question}</h1>
-        {GUIDE[item.id] && (
+        {guide && (
           <div className={styles.look}>
             <span className="label">Neye bakacaksın?</span>
-            <p>{GUIDE[item.id].look}</p>
+            <p>{guide.look}</p>
           </div>
         )}
         <HazardHint itemId={item.id} hz={data.site.hazards} />
@@ -240,7 +242,7 @@ export default function SahaPage() {
             onClick={() => setStatus(s.id)}
           >
             <b>{s.label}</b>
-            <span>{(s.key && GUIDE[item.id]?.[s.key]) || s.fallback}</span>
+            <span>{(s.key && guide?.[s.key]) || s.fallback}</span>
           </button>
         ))}
         <span className="muted" style={{ fontSize: 12 }}>Dayanak: {item.basis}</span>

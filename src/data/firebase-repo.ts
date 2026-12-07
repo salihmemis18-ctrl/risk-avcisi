@@ -32,7 +32,7 @@ import {
 } from "firebase/firestore";
 import type { Answer, Assessment, FindingRecord, Org, Role, SegmentId, Site, SiteEvidence } from "@/core/types";
 import type { Repo, SiteRef } from "./repo";
-import { emptyAssessment, sampleSchool } from "./seed";
+import { emptyAssessment, sampleFor } from "./seed";
 
 export function firebaseConfigured(): boolean {
   return !!process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
@@ -205,13 +205,13 @@ export async function addSite(orgId: string, name: string, segment: SegmentId, u
 }
 
 /** Kurumu örnek okul verisiyle doldurur (3 kampüs). Gösterim ve deneme için. */
-export async function seedSampleSchool(orgId: string, uid: string): Promise<void> {
+export async function seedSample(orgId: string, uid: string, segment: SegmentId = "okul"): Promise<void> {
   const { db } = firebase();
-  for (const s of sampleSchool(uid)) {
+  for (const s of sampleFor(segment, uid)) {
     const siteRef = doc(collection(db, "orgs", orgId, "sites"));
     await setDoc(siteRef, s.site);
     const aRef = doc(collection(siteRef, "assessments"));
-    await setDoc(aRef, { orgId, siteId: siteRef.id, segment: "okul", assessorId: uid, startedAt: "2026-11-30T08:00:00Z" });
+    await setDoc(aRef, { orgId, siteId: siteRef.id, segment, assessorId: uid, startedAt: "2026-11-30T08:00:00Z" });
     const batch = writeBatch(db);
     for (const ans of Object.values(s.answers)) batch.set(doc(aRef, "answers", ans.itemId), ans);
     batch.set(doc(siteRef, "meta", "evidence"), s.evidence);

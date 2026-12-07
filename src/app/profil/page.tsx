@@ -1,6 +1,7 @@
 "use client";
 
 import { InstallApp } from "@/components/Pwa";
+import { TERMS } from "@/core/terms";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,7 +25,7 @@ function Profil({ m }: { m: Membership }) {
 
   const links: { href: string; icon: IconName; label: string; show: boolean }[] = [
     { href: "/ekip", icon: "team", label: "Ekip ve davetler", show: allowed(m, "team.manage") },
-    { href: "/kurum", icon: "building", label: "Kurum ve kampüsler", show: allowed(m, "org.manage") },
+    { href: "/kurum", icon: "building", label: m.segment === "ev" ? "Aile ve ev" : `${TERMS[m.segment].Org} ve ${TERMS[m.segment].sites}`, show: allowed(m, "org.manage") },
     { href: "/rapor", icon: "doc", label: "Rapor", show: allowed(m, "report.view") },
     { href: "/eylemler", icon: "check", label: "Eylemler", show: allowed(m, "finding.view") },
     { href: "/nabiz", icon: "pulse", label: "Nabız", show: allowed(m, "nabiz.respond") || allowed(m, "guardian.view") },
@@ -144,7 +145,7 @@ function DeleteAccount({ m }: { m: Membership }) {
       <h2 className={s.h2}><Icon name="trash" size={20} />Hesabı sil</h2>
       <p className={s.hint} style={{ marginBottom: 14 }}>
         {m.owner
-          ? "Kurucu olduğun için hesabınla birlikte kurumun ve tüm verisi (kampüsler, taramalar, bulgular, Nabız kayıtları, ekip üyelikleri) kalıcı olarak silinir. Bu geri alınamaz."
+          ? "Kurucu olduğun için hesabınla birlikte kurumun ve tüm verisi (kampüsler, lokasyonlar, taramalar, bulgular, Nabız kayıtları, ekip üyelikleri) kalıcı olarak silinir. Bu geri alınamaz."
           : "Hesabın ve bu kurumdaki üyeliğin kalıcı olarak silinir. Kurumun verisi kurumda kalır. Bu geri alınamaz."}
       </p>
       {!open ? (

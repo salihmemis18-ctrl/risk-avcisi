@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { invitableRoles, roleLabel, TERMS } from "@/core/terms";
-import type { Role, Site } from "@/core/types";
+import { invitableRoles, roleLabel, TERMS, usesGroups } from "@/core/terms";
+import type { Role, SegmentId, Site } from "@/core/types";
 import { getRepo } from "@/data";
 import type { Membership } from "@/data/firebase-repo";
 import Shell, { useToast } from "@/components/Shell";
@@ -15,9 +15,14 @@ type Member = import("@/data/team").Member;
 type Invite = import("@/data/team").Invite;
 
 const needsSites = (r: Role) => r !== "org_admin";
-const needsClasses = (r: Role, seg: string) => seg === "okul" && (r === "staff" || r === "guardian");
-const parseClasses = (t: string) =>
-  t.split(/[,;\n]/).map((x) => x.trim().toLocaleUpperCase("tr")).filter(Boolean).slice(0, 20);
+/** Yoklama birimi (okulda sınıf, şirkette birim): öğretmen/çalışan ve veli/yakın için. Evde yok. */
+const needsClasses = (r: Role, seg: SegmentId) => usesGroups(seg) && (r === "staff" || r === "guardian");
+/** Okulda sınıf zorunlu; şirkette çalışan için isteğe bağlı, yakın için zorunlu. */
+const classesRequired = (r: Role, seg: SegmentId) => needsClasses(r, seg) && (seg === "okul" || r === "guardian");
+const parseClasses = (t: string, seg: SegmentId = "okul") =>
+  t.split(/[,;\n]/).map((x) => (seg === "okul" ? x.trim().toLocaleUpperCase("tr") : x.trim())).filter(Boolean).slice(0, 20);
+const classLabel = (r: Role, seg: SegmentId) =>
+  seg === "okul" ? (r === "guardian" ? "Çocuğun sınıfı" : "Sınıfları") : r === "guardian" ? `Yakınının çalıştığı ${TERMS[seg].group}` : `${TERMS[seg].Group} (isteğe bağlı)`;
 
 export default function EkipPage() {
   const { demo } = useAuth();
@@ -150,8 +155,8 @@ function InviteForm({ m, sites, onDone }: { m: Membership; sites: Site[]; onDone
     e.preventDefault();
     setErr(null);
     if (needsSites(role) && siteIds.length === 0) return setErr(`En az bir ${t.site} seç.`);
-    if (needsClasses(role, m.segment) && parseClasses(classes).length === 0)
-      return setErr(role === "guardian" ? "Çocuğun sınıfını yaz (ör. 3-B)." : "Öğretmenin sınıflarını yaz (ör. 3-B, 4-A).");
+    if (classesRequired(role, m.segment) && parseClasses(classes, m.segment).length === 0)
+      return setErr(m.segment === "okul" ? (role === "guardian" ? "Çocuğun sınıfını yaz (ör. 3-B)." : "Öğretmenin sınıflarını yaz (ör. 3-B, 4-A).") : `Yakınının çalıştığı ${t.group} adını yaz (ör. ${t.groupExample.split(",")[0]}).`);
     setBusy(true);
     try {
       const team = await import("@/data/team");
@@ -162,7 +167,7 @@ function InviteForm({ m, sites, onDone }: { m: Membership; sites: Site[]; onDone
         orgName: m.orgName,
         role,
         siteIds: needsSites(role) ? siteIds : [],
-        classes: needsClasses(role, m.segment) ? parseClasses(classes) : [],
+        classes: needsClasses(role, m.segment) ? parseClasses(classes, m.segment) : [],
         invitedBy: m.uid,
         invitedByName: m.name,
       });
@@ -181,7 +186,7 @@ function InviteForm({ m, sites, onDone }: { m: Membership; sites: Site[]; onDone
     <form className={s.form} onSubmit={submit}>
       <label className="field">
         <span>E-posta</span>
-        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ornek@okul.k12.tr" required autoComplete="off" />
+        <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t.emailHint} required autoComplete="off" />
       </label>
       <label className="field">
         <span>Rol</span>
@@ -212,8 +217,8 @@ function InviteForm({ m, sites, onDone }: { m: Membership; sites: Site[]; onDone
       )}
       {needsClasses(role, m.segment) && (
         <label className="field">
-          <span>{role === "guardian" ? "Çocuğun sınıfı" : "Sınıfları"}</span>
-          <input className="input" value={classes} onChange={(e) => setClasses(e.target.value)} placeholder={role === "guardian" ? "3-B" : "3-B, 4-A"} />
+          <span>{classLabel(role, m.segment)}</span>
+          <input className="input" value={classes} onChange={(e) => setClasses(e.target.value)} placeholder={role === "guardian" ? t.groupExample.split(",")[0] : t.groupExample} />
         </label>
       )}
       {err && <p className={s.err} role="alert">{err}</p>}
@@ -243,7 +248,7 @@ function MemberRow({
       await team.updateMember(m.orgId, x.uid, {
         role,
         siteIds: needsSites(role) ? siteIds : [],
-        classes: needsClasses(role, m.segment) ? parseClasses(classes) : [],
+        classes: needsClasses(role, m.segment) ? parseClasses(classes, m.segment) : [],
       });
       setEdit(false);
       say("Kaydedildi");
@@ -310,8 +315,8 @@ function MemberRow({
           )}
           {needsClasses(role, m.segment) && (
             <label className="field">
-              <span>Sınıflar</span>
-              <input className="input" value={classes} onChange={(e) => setClasses(e.target.value)} placeholder="3-B, 4-A" />
+              <span>{TERMS[m.segment].groups.charAt(0).toLocaleUpperCase("tr") + TERMS[m.segment].groups.slice(1)}</span>
+              <input className="input" value={classes} onChange={(e) => setClasses(e.target.value)} placeholder={TERMS[m.segment].groupExample} />
             </label>
           )}
           {err && <p className={s.err}>{err}</p>}

@@ -14,7 +14,7 @@ import { useSelectedSite } from "@/components/session";
 import HazardCard from "@/components/HazardCard";
 import s from "../app.module.css";
 
-const SEGMENT_LABEL = { okul: "Okul / kolej", kurum: "Kurum / holding", kobi: "KOBİ / işletme", ev: "Ev / aile" } as const;
+const SEGMENT_LABEL = { okul: "Okul / kolej", kurum: "Şirket / holding", kobi: "KOBİ / işletme", ev: "Ev / aile" } as const;
 
 export default function KurumPage() {
   const { demo } = useAuth();

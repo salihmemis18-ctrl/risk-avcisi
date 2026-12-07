@@ -52,11 +52,12 @@ function subscribe(f: () => void): () => void {
 
 const due = <T extends { at: string }>(x: T) => new Date(x.at).getTime() <= Date.now();
 
-export function watchActive(_orgId: string, cb: (e: NabizEvent[]) => void) {
-  return subscribe(() => cb(load().events.filter((e) => e.active)));
+const ofOrg = (orgId: string) => (e: NabizEvent) => ((e as NabizEvent & { orgId?: string }).orgId ?? "ornek") === orgId;
+export function watchActive(orgId: string, cb: (e: NabizEvent[]) => void) {
+  return subscribe(() => cb(load().events.filter(ofOrg(orgId)).filter((e) => e.active)));
 }
-export function watchRecent(_orgId: string, cb: (e: NabizEvent[]) => void) {
-  return subscribe(() => cb([...load().events].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 10)));
+export function watchRecent(orgId: string, cb: (e: NabizEvent[]) => void) {
+  return subscribe(() => cb(load().events.filter(ofOrg(orgId)).sort((a, b) => b.startedAt.localeCompare(a.startedAt)).slice(0, 10)));
 }
 export function watchResponses(_orgId: string, eid: string, cb: (r: NabizResponse[]) => void) {
   return subscribe(() => cb(Object.values(load().responses[eid] ?? {}).filter(due)));
@@ -68,29 +69,81 @@ export function watchClasses(_orgId: string, eid: string, cb: (r: ClassReport[])
   return subscribe(() => cb(Object.values(load().classes[eid] ?? {}).filter(due)));
 }
 
-const PEOPLE: [string, Role, string, NabizStatus, string?][] = [
-  ["Ayşe Kaya", "staff", "kadikoy", "guvende"],
-  ["Mehmet Demir", "staff", "kadikoy", "guvende"],
-  ["Zeynep Arslan", "staff", "kadikoy", "guvende"],
-  ["Hakan Yıldız", "site_admin", "kadikoy", "guvende"],
-  ["Elif Şahin", "staff", "kadikoy", "yardim", "B blok 2. kat, merdivende düştü, bileği ağrıyor"],
-  ["Burak Çelik", "staff", "atasehir", "guvende"],
-  ["Selin Aydın", "staff", "atasehir", "guvende"],
-  ["Murat Koç", "staff", "atasehir", "mahsur", "Spor salonu deposu, kapı sıkıştı. 2 öğrenci yanımda, iyiyiz"],
-  ["Deniz Öztürk", "staff", "beylikduzu", "guvende"],
-  ["Gül Erdem", "staff", "beylikduzu", "guvende"],
-];
-const CLASSES: [string, string, number, number, string?][] = [
-  ["kadikoy", "3-B", 24, 24],
-  ["kadikoy", "4-A", 21, 22, "1 öğrenci revirde, hemşireyle"],
-  ["kadikoy", "5-C", 26, 26],
-  ["atasehir", "2-A", 18, 20],
-  ["beylikduzu", "1-B", 19, 19],
-];
+type Person = [string, Role, string, NabizStatus, string?];
+type Group = [string, string, number, number, string?];
 
-export async function startEvent(_orgId: string, p: { kind: NabizKind; title: string; siteIds: string[]; uid: string; name: string }) {
+/** Tanıtımdaki her örnek kurum için örnek kişiler ve yoklama birimleri. */
+const SAMPLE: Record<string, { people: Person[]; groups: Group[] }> = {
+  ornek: {
+    people: [
+      ["Ayşe Kaya", "staff", "kadikoy", "guvende"],
+      ["Mehmet Demir", "staff", "kadikoy", "guvende"],
+      ["Zeynep Arslan", "staff", "kadikoy", "guvende"],
+      ["Hakan Yıldız", "site_admin", "kadikoy", "guvende"],
+      ["Elif Şahin", "staff", "kadikoy", "yardim", "B blok 2. kat, merdivende düştü, bileği ağrıyor"],
+      ["Burak Çelik", "staff", "atasehir", "guvende"],
+      ["Selin Aydın", "staff", "atasehir", "guvende"],
+      ["Murat Koç", "staff", "atasehir", "mahsur", "Spor salonu deposu, kapı sıkıştı. 2 öğrenci yanımda, iyiyiz"],
+      ["Deniz Öztürk", "staff", "beylikduzu", "guvende"],
+      ["Gül Erdem", "staff", "beylikduzu", "guvende"],
+    ],
+    groups: [
+      ["kadikoy", "3-B", 24, 24],
+      ["kadikoy", "4-A", 21, 22, "1 öğrenci revirde, hemşireyle"],
+      ["kadikoy", "5-C", 26, 26],
+      ["atasehir", "2-A", 18, 20],
+      ["beylikduzu", "1-B", 19, 19],
+    ],
+  },
+  "ornek-holding": {
+    people: [
+      ["Canan Aksoy", "staff", "genel-merkez", "guvende"],
+      ["Emre Tunç", "staff", "genel-merkez", "guvende"],
+      ["Seda Polat", "site_admin", "genel-merkez", "guvende"],
+      ["Okan Er", "staff", "genel-merkez", "yardim", "6. kat toplantı odası, tavan paneli düştü, kolum kesildi"],
+      ["Kemal Uysal", "staff", "gebze-fabrika", "guvende"],
+      ["Fatma Doğan", "staff", "gebze-fabrika", "guvende"],
+      ["Ali Rıza Kara", "site_admin", "gebze-fabrika", "guvende"],
+      ["Serkan Bulut", "staff", "gebze-fabrika", "mahsur", "Hat 2 kompresör odası, kapı sıkıştı. Yanımda 1 kişi, iyiyiz"],
+      ["Yusuf Ateş", "staff", "hadimkoy-depo", "guvende"],
+      ["Nihan Öz", "staff", "hadimkoy-depo", "guvende"],
+    ],
+    groups: [
+      ["genel-merkez", "Muhasebe", 14, 14],
+      ["genel-merkez", "İnsan kaynakları", 8, 9, "1 kişi izinli, telefonla ulaşıldı"],
+      ["gebze-fabrika", "Üretim hattı 1", 42, 42],
+      ["gebze-fabrika", "Üretim hattı 2", 37, 39],
+      ["hadimkoy-depo", "Depo A vardiyası", 26, 26],
+    ],
+  },
+  "ornek-lokanta": {
+    people: [
+      ["Hasan Usta", "site_admin", "kadikoy-sube", "guvende"],
+      ["Merve Garson", "staff", "kadikoy-sube", "guvende"],
+      ["Tolga Komi", "staff", "kadikoy-sube", "yardim", "Mutfakta tencere devrildi, elim yandı"],
+      ["Ayten Kasa", "staff", "besiktas-sube", "guvende"],
+      ["Rıza Usta", "staff", "besiktas-sube", "guvende"],
+    ],
+    groups: [
+      ["kadikoy-sube", "Mutfak", 6, 6],
+      ["kadikoy-sube", "Salon", 7, 7, "Müşteriler karşı parka çıkarıldı"],
+      ["besiktas-sube", "Salon", 5, 5],
+    ],
+  },
+  "yilmaz-ailesi": {
+    people: [
+      ["Anne", "staff", "evimiz", "guvende"],
+      ["Baba", "staff", "evimiz", "guvende", "İşteyim, iyiyim. Eve yürüyerek geliyorum"],
+      ["Elif (16)", "staff", "evimiz", "guvende", "Okulun bahçesindeyim, öğretmenimle"],
+      ["Babaanne", "guardian", "evimiz", "yardim", "Evdeyim, merdivenden inemiyorum"],
+    ],
+    groups: [],
+  },
+};
+
+export async function startEvent(orgId: string, p: { kind: NabizKind; title: string; siteIds: string[]; uid: string; name: string }) {
   const s = load();
-  s.events.forEach((e) => {
+  s.events.filter(ofOrg(orgId)).forEach((e) => {
     if (e.active) {
       e.active = false;
       e.endedAt = new Date().toISOString();
@@ -100,16 +153,17 @@ export async function startEvent(_orgId: string, p: { kind: NabizKind; title: st
   const t0 = Date.now();
   const at = (sec: number) => new Date(t0 + sec * 1000).toISOString();
   const inScope = (site: string) => p.siteIds.length === 0 || p.siteIds.includes(site);
-  s.events.push({ id, kind: p.kind, title: p.title, siteIds: p.siteIds, startedAt: at(0), startedBy: p.uid, startedByName: p.name, active: true });
+  s.events.push({ orgId, id, kind: p.kind, title: p.title, siteIds: p.siteIds, startedAt: at(0), startedBy: p.uid, startedByName: p.name, active: true } as NabizEvent);
   s.responses[id] = {};
-  PEOPLE.filter(([, , site]) => inScope(site)).forEach(([name, role, site, status, note], i) => {
+  const sample = SAMPLE[orgId] ?? SAMPLE.ornek;
+  sample.people.filter(([, , site]) => inScope(site)).forEach(([name, role, site, status, note], i) => {
     const uid = `ornek-${i}`;
     s.responses[id][uid] = { uid, name, role, status, at: at(2 + i * 1.5), siteIds: [site], ...(note ? { note } : {}) };
   });
   s.classes[id] = {};
-  CLASSES.filter(([site]) => inScope(site)).forEach(([siteId, className, present, total, pickup], i) => {
+  sample.groups.filter(([site]) => inScope(site)).forEach(([siteId, className, present, total, pickup], i) => {
     const cid = `${siteId}__${className}`;
-    s.classes[id][cid] = { id: cid, siteId, className, present, total, teacher: "Sınıf öğretmeni", at: at(4 + i * 2), ...(pickup ? { pickup } : {}) };
+    s.classes[id][cid] = { id: cid, siteId, className, present, total, teacher: orgId === "ornek" ? "Sınıf öğretmeni" : "Birim sorumlusu", at: at(4 + i * 2), ...(pickup ? { pickup } : {}) };
   });
   save(s);
   return id;

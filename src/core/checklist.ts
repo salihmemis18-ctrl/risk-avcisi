@@ -3,6 +3,7 @@
 // kaldırılan madde "retired" listesine taşınır ki eski raporlar bozulmasın.
 
 import type { Area, AreaId, ChecklistItem, SegmentId } from "./types";
+import { areaNameFor, variant } from "./variants";
 
 const ALL: SegmentId[] = ["okul", "kurum", "kobi", "ev"];
 const ORG: SegmentId[] = ["okul", "kurum", "kobi"];
@@ -45,8 +46,8 @@ const ROWS: Record<AreaId, Row[]> = {
   bina: [
     [1, "Binanın deprem performans değerlendirmesi yapılmış mı?", "Türkiye Bina Deprem Yönetmeliği 2018", 3, 5],
     [2, "Kolon, kiriş ve perde duvarlar gözle görülür hasardan (çatlak, rutubet, paslı demir) uzak mı?", "TBDY 2018", 2, 5],
-    [3, "Merdiven korkulukları, pencere emniyetleri ve cam yüzeyler güvenli mi?", "MEB İSG rehberi", 3, 4],
-    [4, "Asma tavan, cephe kaplaması ve dış unsurlar düşme riskine karşı sabit mi?", "İSMEP okul rehberi", 2, 4],
+    [3, "Merdiven korkulukları, pencere emniyetleri ve cam yüzeyler güvenli mi?", "İSG mevzuatı ve MEB İSG rehberi", 3, 4],
+    [4, "Asma tavan, cephe kaplaması ve dış unsurlar düşme riskine karşı sabit mi?", "İSMEP yapısal olmayan riskler rehberi", 2, 4],
   ],
   erisim: [
     [1, "Tüm girişler kontrollü mü, ziyaretçi kaydı tutuluyor mu?", "MEB çocuk güvenliği protokolü", 3, 4],
@@ -64,11 +65,11 @@ const ROWS: Record<AreaId, Row[]> = {
     [6, "Yanıcı malzeme depolaması uygun mu?", "6331 sayılı İSG Kanunu", 3, 4],
   ],
   afet: [
-    [1, "Dolap, raf ve ağır eşyalar duvara sabitlenmiş mi?", "İSMEP okul rehberi", 4, 4],
+    [1, "Dolap, raf ve ağır eşyalar duvara sabitlenmiş mi?", "İSMEP yapısal olmayan riskler rehberi", 4, 4],
     [2, "Afet ve acil durum çantaları hazır ve içerikleri güncel mi?", "AFAD afete hazırlık rehberi", 3, 3],
     [3, "Su, gıda ve battaniye stoğu kişi sayısına yetiyor mu?", "AFAD afete hazırlık rehberi", 3, 3, ORG],
     [4, "Afet sonrası iletişim ve yoklama yöntemi belirli mi (Nabız vb.)?", "ISO 22301", 3, 4],
-    [5, "Doğal gaz ve elektrik ana kesme noktaları biliniyor ve işaretli mi?", "İSMEP okul rehberi", 3, 4],
+    [5, "Doğal gaz ve elektrik ana kesme noktaları biliniyor ve işaretli mi?", "İSMEP yapısal olmayan riskler rehberi", 3, 4],
   ],
   acil: [
     [1, "Yazılı acil durum planı var ve son bir yıl içinde güncellendi mi?", "Acil Durumlar Yönetmeliği", 3, 4, ORG],
@@ -139,10 +140,23 @@ export const ITEM_BY_ID: Record<string, ChecklistItem> = Object.fromEntries(
 
 export const AREA_BY_ID = Object.fromEntries(AREAS.map((a) => [a.id, a])) as Record<AreaId, Area>;
 
+/** Maddenin o kurum türündeki hâli: soru ve dayanak kurumun diliyle. */
+export function itemFor(id: string, segment: SegmentId): ChecklistItem | undefined {
+  const base = ITEM_BY_ID[id];
+  if (!base) return undefined;
+  const v = variant(id, segment);
+  const basis = v?.basis ?? (segment !== "okul" && base.basis.startsWith("MEB") ? "Tesis güvenliği iyi uygulamaları" : base.basis);
+  return v ? { ...base, question: v.question, basis } : { ...base, basis };
+}
+
 export function itemsFor(segment: SegmentId): ChecklistItem[] {
-  return CHECKLIST.filter((i) => i.segments.includes(segment));
+  return CHECKLIST.filter((i) => i.segments.includes(segment)).map((i) => itemFor(i.id, segment)!);
 }
 
 export function areasFor(segment: SegmentId): Area[] {
-  return AREAS.filter((a) => a.segments.includes(segment));
+  return AREAS.filter((a) => a.segments.includes(segment)).map((a) => ({ ...a, name: areaNameFor(a.id, a.name, segment) }));
+}
+
+export function areaName(id: AreaId, segment: SegmentId): string {
+  return areaNameFor(id, AREA_BY_ID[id].name, segment);
 }

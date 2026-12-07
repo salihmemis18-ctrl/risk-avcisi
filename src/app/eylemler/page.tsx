@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AREA_BY_ID } from "@/core/checklist";
+import { AREA_BY_ID, areaName } from "@/core/checklist";
 import { closeRecord, COST_LABEL, isOverdue, LEVEL_LABEL, NEEDS_VERIFY, returnRecord, verifyRecord } from "@/core/scoring";
 import type { CostBand, Finding } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
@@ -14,6 +14,7 @@ import { DEMO_USER, useSelectedSite } from "@/components/session";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./eylemler.module.css";
+import { TERMS } from "@/core/terms";
 
 type Filter = "acik" | "onay" | "geciken" | "kapandi" | "tumu";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -61,7 +62,7 @@ export default function EylemlerPage() {
             <header className={styles.head}>
               <span className="label">{org.name} · Eylemler</span>
               <h1>Bulguları kapat, kanıtını bırak.</h1>
-              <div className={styles.sites} role="group" aria-label="Kampüs">
+              <div className={styles.sites} role="group" aria-label={TERMS[m.segment].Site}>
                 {rows.map((r) => (
                   <button key={r.site.id} type="button" className="btn" aria-pressed={r.site.id === row.site.id} onClick={() => setSelected(r.site.id)}>
                     {r.site.name}
@@ -122,7 +123,7 @@ function FindingRow({ f, m, by, byUid, onSave }: { f: Finding; m: Membership; by
         <div className={styles.level}><span className={`sev ${f.level}`} />{LEVEL_LABEL[f.level]} <span className="m muted">{f.score}</span></div>
         <div className={styles.text}>
           <strong>{f.title}</strong>
-          <span className="muted">{AREA_BY_ID[f.area].name} · Soru: {f.question}</span>
+          <span className="muted">{areaName(f.area, m.segment)} · Soru: {f.question}</span>
         </div>
         <dl className={styles.meta}>
           <div><dt>Sorumlu</dt><dd>{f.owner ?? <span className="muted">Atanmadı</span>}</dd></div>

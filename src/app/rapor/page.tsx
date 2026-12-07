@@ -1,6 +1,6 @@
 "use client";
 
-import { AREA_BY_ID, CHECKLIST_VERSION, ITEM_BY_ID } from "@/core/checklist";
+import { AREA_BY_ID, CHECKLIST_VERSION, areaName, itemFor } from "@/core/checklist";
 import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import type { RiskLevel } from "@/core/types";
 import { getRepo } from "@/data";
@@ -11,6 +11,7 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, fmtDateLong, useOrgData } from "@/components/useOrgData";
 import styles from "./rapor.module.css";
+import { TERMS } from "@/core/terms";
 import { Levels } from "@/components/HazardCard";
 
 const LEVELS: RiskLevel[] = ["kritik", "yuksek", "orta", "dusuk"];
@@ -39,7 +40,7 @@ export default function RaporPage() {
         return (
           <article className={styles.report}>
             <div className={styles.toolbar}>
-              <div className={styles.sites} role="group" aria-label="Kampüs">
+              <div className={styles.sites} role="group" aria-label={TERMS[m.segment].Site}>
                 {rows.map((r) => (
                   <button key={r.site.id} type="button" className="btn" aria-pressed={r.site.id === site.id} onClick={() => setSelected(r.site.id)}>{r.site.name}</button>
                 ))}
@@ -75,7 +76,7 @@ export default function RaporPage() {
                   {count("kritik") > 0
                     ? `${count("kritik")} kritik bulgu açık. Kritik bulgular 7 gün içinde kapatılmalıdır; açıkken hazırlık seviyesi verilmez.`
                     : "Açık kritik bulgu yok."}{" "}
-                  {weakest.length > 0 && `En zayıf alanlar: ${weakest.map((a) => `${AREA_BY_ID[a.area].name} (${a.score})`).join(" ve ")}.`}
+                  {weakest.length > 0 && `En zayıf alanlar: ${weakest.map((a) => `${areaName(a.area, m.segment)} (${a.score})`).join(" ve ")}.`}
                 </p>
               </div>
               <ul className={styles.counts}>
@@ -101,7 +102,7 @@ export default function RaporPage() {
                 <tbody>
                   {s.scores.map((a) => (
                     <tr key={a.area}>
-                      <td>{String(AREA_BY_ID[a.area].no).padStart(2, "0")} {AREA_BY_ID[a.area].name}</td>
+                      <td>{String(AREA_BY_ID[a.area].no).padStart(2, "0")} {areaName(a.area, m.segment)}</td>
                       <td className={`m ${styles.num}`}>{a.score ?? "—"}</td>
                       <td className={styles.barCol}><div className={`bar ${a.score !== null && a.score < 75 ? "low" : ""}`}><div style={{ width: `${a.score ?? 0}%` }} /></div></td>
                       <td className={`m ${styles.num}`}>{a.answered}/{a.total}</td>
@@ -123,7 +124,7 @@ export default function RaporPage() {
                         <td className="m">{i + 1}</td>
                         <td>
                           {f.title}
-                          <div className={styles.sub}>{AREA_BY_ID[f.area].name}{f.owner ? ` · Sorumlu: ${f.owner}` : ""}</div>
+                          <div className={styles.sub}>{areaName(f.area, m.segment)}{f.owner ? ` · Sorumlu: ${f.owner}` : ""}</div>
                           {(f.state === "kapandi" || f.state === "dogrulama") && f.record?.evidenceNote && <div className={styles.sub}>Kanıt: {f.record.evidenceNote}{f.record.verifiedBy ? ` · Onaylayan: ${f.record.verifiedBy}` : ""}</div>}
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}><span className={`sev ${f.level}`} />{LEVEL_LABEL[f.level]}</td>
@@ -145,14 +146,14 @@ export default function RaporPage() {
             )}
 
             {(() => {
-              const un = Object.values(assessment.answers).filter((a) => a.status === "kontrol_edilemedi" && ITEM_BY_ID[a.itemId]);
+              const un = Object.values(assessment.answers).filter((a) => a.status === "kontrol_edilemedi" && itemFor(a.itemId, m.segment));
               if (un.length === 0) return null;
               return (
                 <section className="section">
                   <h2>Kontrol edilemeyen maddeler <span className="m muted">{un.length}</span></h2>
                   <p className="muted">Bu maddelere sahada bakılamadı. Bakılana kadar tarama tamamlanmış sayılmaz ve puana girmez.</p>
                   <ul className={styles.missing}>
-                    {un.map((a) => <li key={a.itemId}><b>{ITEM_BY_ID[a.itemId].question}</b>{a.note ? ` · Neden: ${a.note}` : ""}</li>)}
+                    {un.map((a) => <li key={a.itemId}><b>{itemFor(a.itemId, m.segment)!.question}</b>{a.note ? ` · Neden: ${a.note}` : ""}</li>)}
                   </ul>
                 </section>
               );

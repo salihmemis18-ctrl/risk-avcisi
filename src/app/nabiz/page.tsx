@@ -29,7 +29,7 @@ function DemoStart({ m }: { m: Membership }) {
   return (
     <div className={s.empty} style={{ marginTop: 16, textAlign: "left", display: "flex", flexDirection: "column", gap: 6 }}>
       <b>Tanıtım: bir tatbikat başlat</b>
-      Gerçekte tatbikatı müdür başlatır. Burada {m.role === "guardian" ? "velinin" : "bu rolün"} ekranının deprem anında nasıl göründüğünü görmek için başlatabilirsin.
+      Gerçekte tatbikatı yönetici başlatır. Burada bu rolün ekranının deprem anında nasıl göründüğünü görmek için başlatabilirsin.
       Örnek kişilerin cevapları birkaç saniye içinde gelir.
       <button
         type="button"
@@ -37,7 +37,7 @@ function DemoStart({ m }: { m: Membership }) {
         style={{ marginTop: 12, alignSelf: "flex-start" }}
         onClick={async () => {
           const { startEvent } = await import("@/data/nabiz");
-          await startEvent(m.orgId, { kind: "tatbikat", title: "Deprem tatbikatı", siteIds: [], uid: "demo-site_admin", name: "Kampüs Müdürü" });
+          await startEvent(m.orgId, { kind: "tatbikat", title: "Deprem tatbikatı", siteIds: [], uid: "demo-site_admin", name: roleLabel("site_admin", m.segment) });
         }}
       >
         Tatbikatı başlat
@@ -77,7 +77,8 @@ function Nabiz({ m }: { m: Membership }) {
           </header>
           {allowed(m, "nabiz.respond") && <Respond m={m} ev={ev} say={say} />}
           {allowed(m, "class.report") && m.classes.length > 0 && <ClassForm m={m} ev={ev} sites={sites} say={say} />}
-          {allowed(m, "guardian.view") && <GuardianView m={m} ev={ev} sites={sites} />}
+          {allowed(m, "guardian.view") && m.segment !== "ev" && <GuardianView m={m} ev={ev} sites={sites} />}
+          {m.segment === "ev" && !allowed(m, "nabiz.board") && <FamilyView m={m} ev={ev} />}
           {allowed(m, "nabiz.board") && <Board m={m} ev={ev} sites={sites} say={say} />}
         </>
       ) : (
@@ -87,7 +88,7 @@ function Nabiz({ m }: { m: Membership }) {
             <h1>Şu an etkin olay yok.</h1>
             <p>
               Deprem ya da tatbikat başladığında herkesin ekranına tek soru düşer: Durumun ne? Cevaplar burada canlı akar.
-              {allowed(m, "guardian.view") && " Çocuğunun sınıf yoklaması girildiğinde burada göreceksin."}
+              {allowed(m, "guardian.view") && (m.segment === "okul" ? " Çocuğunun sınıf yoklaması girildiğinde burada göreceksin." : ` Yakınının ${TERMS[m.segment].group} yoklaması girildiğinde burada göreceksin.`)}
             </p>
           </header>
           {allowed(m, "nabiz.start") && <StartForm m={m} sites={sites} say={say} />}
@@ -139,7 +140,7 @@ function Respond({ m, ev, say }: { m: Membership; ev: NabizEvent; say: (t: strin
         <span>Not (isteğe bağlı): nerede olduğun, ne gerektiği</span>
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Ör. 2. kat merdiven boşluğu, ayağım yaralı" />
       </label>
-      <p className={s.hint}>Cevabın yalnızca kurumundaki yetkililere gider. İnternet yoksa bağlantı gelince gönderilir.</p>
+      <p className={s.hint}>{m.segment === "ev" ? "Cevabını ailedeki herkes görür." : `Cevabın yalnızca ${TERMS[m.segment].org} yöneticilerine gider.`} İnternet yoksa bağlantı gelince gönderilir.</p>
     </section>
   );
 }
@@ -160,7 +161,7 @@ function ClassForm({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites
     e.preventDefault();
     const p = Number(present), t = Number(total);
     if (!Number.isInteger(p) || !Number.isInteger(t) || t <= 0 || p < 0 || p > t) return setErr("Sayılar hatalı: mevcut, toplamdan büyük olamaz.");
-    if (!siteId) return setErr("Kampüs seç.");
+    if (!siteId) return setErr(`${TERMS[m.segment].Site} seç.`);
     setErr(null);
     const { reportClass } = await import("@/data/nabiz");
     reportClass(m.orgId, ev.id, { siteId, className: cls, present: p, total: t, pickup: pickup.trim() || undefined, teacher: m.name }).catch(() =>
@@ -171,10 +172,10 @@ function ClassForm({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites
 
   return (
     <section className="panel">
-      <h2 className={s.h2}><Icon name="team" size={20} />Sınıf yoklaması</h2>
+      <h2 className={s.h2}><Icon name="team" size={20} />{TERMS[m.segment].Group} yoklaması</h2>
       <form className={s.form} onSubmit={submit}>
         <div className={s.formRow}>
-          <label className="field"><span>Sınıf</span>
+          <label className="field"><span>{TERMS[m.segment].Group}</span>
             <select className="input" value={cls} onChange={(e) => setCls(e.target.value)}>{m.classes.map((c) => <option key={c}>{c}</option>)}</select>
           </label>
           {mySites.length > 1 && (
@@ -185,9 +186,9 @@ function ClassForm({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites
         </div>
         <div className={s.formRow}>
           <label className="field"><span>Toplanma alanında</span><input className="input" inputMode="numeric" value={present} onChange={(e) => setPresent(e.target.value.replace(/\D/g, ""))} placeholder="24" /></label>
-          <label className="field"><span>Sınıf mevcudu</span><input className="input" inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, ""))} placeholder="24" /></label>
+          <label className="field"><span>{TERMS[m.segment].Group} mevcudu</span><input className="input" inputMode="numeric" value={total} onChange={(e) => setTotal(e.target.value.replace(/\D/g, ""))} placeholder="24" /></label>
         </div>
-        <label className="field"><span>Veli teslim noktası (isteğe bağlı)</span><input className="input" value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="Ör. Kapı B" /></label>
+        <label className="field"><span>{TERMS[m.segment].pickup} (isteğe bağlı)</span><input className="input" value={pickup} onChange={(e) => setPickup(e.target.value)} placeholder="Ör. Kapı B" /></label>
         {err && <p className={s.err} role="alert">{err}</p>}
         <div className={s.actions}><button type="submit" className="btn btn-signal">Yoklamayı gönder</button></div>
       </form>
@@ -214,20 +215,52 @@ function GuardianView({ m, ev, sites }: { m: Membership; ev: NabizEvent; sites: 
           <div key={c} className={n.gCard}>
             <span className={r.present === r.total ? n.gOk : n.gWarn} aria-hidden="true" />
             <span className="label">{siteName(r.siteId)} · {c} · {time(r.at)}</span>
-            <h2>{r.present === r.total ? `${c} sınıfı güvende.` : `${c}: ${r.present}/${r.total} toplanma alanında.`}</h2>
-            <p>Yoklama <span className="m">{r.present}/{r.total}</span> · Öğretmen: {r.teacher}</p>
-            {r.pickup && <p className={n.pickup}>Teslim noktası: <b>{r.pickup}</b>. Kimliğinizle gelin.</p>}
-            <p className={s.hint}>Lütfen okulu aramayın; hatlar acil durumlar için açık kalsın.</p>
+            <h2>{r.present === r.total ? `${c}: herkes güvende.` : `${c}: ${r.present}/${r.total} toplanma alanında.`}</h2>
+            <p>Yoklama <span className="m">{r.present}/{r.total}</span> · {TERMS[m.segment].leader}: {r.teacher}</p>
+            {r.pickup && <p className={n.pickup}>{TERMS[m.segment].pickup}: <b>{r.pickup}</b>.{m.segment === "okul" ? " Kimliğinizle gelin." : ""}</p>}
+            <p className={s.hint}>{TERMS[m.segment].noCall}</p>
           </div>
         ) : (
           <div key={c} className={n.gCard}>
             <span className={n.gWait} aria-hidden="true" />
             <span className="label">{c}</span>
-            <h2>{c} sınıfının yoklaması bekleniyor.</h2>
-            <p className={s.hint}>Öğretmen yoklamayı girdiği an burada göreceksin. Sayfa kendiliğinden güncellenir.</p>
+            <h2>{c}: yoklama bekleniyor.</h2>
+            <p className={s.hint}>{TERMS[m.segment].leader} yoklamayı girdiği an burada göreceksin. Sayfa kendiliğinden güncellenir.</p>
           </div>
         );
       })}
+    </section>
+  );
+}
+
+/** Evde herkes ailenin durumunu görür: kim iyi, kimin yardıma ihtiyacı var. */
+function FamilyView({ m, ev }: { m: Membership; ev: NabizEvent }) {
+  const [rs, setRs] = useState<NabizResponse[]>([]);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    void import("@/data/nabiz").then(({ watchResponses }) => (off = watchResponses(m.orgId, ev.id, setRs)));
+    return () => off?.();
+  }, [m.orgId, ev.id]);
+  const order: Record<NabizStatus, number> = { mahsur: 0, yardim: 1, guvende: 2 };
+  return (
+    <section className="panel">
+      <h2 className={s.h2}>Ailenin durumu <span className={s.count}>{rs.length}</span></h2>
+      {rs.length === 0 ? (
+        <p className={s.hint}>Henüz kimse durumunu bildirmedi. Cevaplar geldikçe burada görünür.</p>
+      ) : (
+        <ul className={n.people}>
+          {[...rs].sort((a, b) => order[a.status] - order[b.status]).map((r) => (
+            <li key={r.uid}>
+              <span className={`chip ${r.status === "guvende" ? "ok" : ""}`}>{r.status === "guvende" ? "İyi" : r.status === "yardim" ? "Yardım lazım" : "Mahsur"}</span>
+              <span style={{ display: "flex", flexDirection: "column" }}>
+                <b>{r.name}</b>
+                <span className={s.hint}>{time(r.at)}{r.note ? ` · “${r.note}”` : ""}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={s.hint} style={{ marginTop: 10 }}>{TERMS.ev.noCall}</p>
     </section>
   );
 }
@@ -308,12 +341,12 @@ function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Si
         </section>
 
         <section className="panel">
-          <h2 className={s.h2}>Sınıf yoklamaları <span className={s.count}>{classes.length}</span></h2>
+          <h2 className={s.h2}>{TERMS[m.segment].Group} yoklamaları <span className={s.count}>{classes.length}</span></h2>
           {classes.length === 0 ? (
-            <p className={s.hint}>Henüz sınıf yoklaması girilmedi.</p>
+            <p className={s.hint}>Henüz {TERMS[m.segment].group} yoklaması girilmedi.</p>
           ) : (
             <table>
-              <thead><tr><th>Sınıf</th><th>Durum</th><th>Teslim</th><th>Saat</th></tr></thead>
+              <thead><tr><th>{TERMS[m.segment].Group}</th><th>Durum</th><th>{m.segment === "okul" ? "Teslim" : "Buluşma"}</th><th>Saat</th></tr></thead>
               <tbody>
                 {[...classes].sort((a, b) => a.className.localeCompare(b.className, "tr")).map((c) => (
                   <tr key={c.id}>
@@ -344,7 +377,7 @@ function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Si
           <h2 className={s.h2}>Olayı bitir</h2>
           <p className={s.hint} style={{ marginBottom: 12 }}>
             {ev.kind === "tatbikat"
-              ? "Tatbikat bitince ilgili kampüslere “Nabız test edildi” kaydı düşer; bu, Örnek hazırlık seviyesinin şartlarından biridir."
+              ? `Tatbikat bitince ilgili ${TERMS[m.segment].sites} için “Nabız test edildi” kaydı düşer; bu, Örnek hazırlık seviyesinin şartlarından biridir.`
               : "Herkesin durumu netleşince olayı bitir. Kayıtlar geçmişte kalır."}
           </p>
           {confirm ? (

@@ -11,9 +11,10 @@ import { can, type Action } from "@/core/permissions";
 import type { Role } from "@/core/types";
 import { firebase, firebaseConfigured, loadMembership, type Membership } from "@/data/firebase-repo";
 import { acceptInvite, myInvite, type Invite } from "@/data/team";
-import { DEMO_REF } from "@/data";
 import { demoActive } from "@/data/mode";
-import { DEMO_USER, useRole } from "./session";
+import { DEMO_ROLES_FOR, DEMO_USER, useDemoSegment, useRole } from "./session";
+import { DEMO_ORGS, sampleFor } from "@/data/seed";
+import { roleLabel } from "@/core/terms";
 
 export type Status = "loading" | "signedOut" | "verify" | "noOrg" | "ready" | "error";
 
@@ -50,7 +51,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Demo modu tarayıcıda belirlenir (canlı sitede de "Demoyu incele" ile açılır).
   const [demo, setDemo] = useState(!firebaseConfigured());
   const [modeKnown, setModeKnown] = useState(!firebaseConfigured());
-  const [demoRole, setDemoRole] = useRole();
+  const [storedRole, setDemoRole] = useRole();
+  const [demoSeg] = useDemoSegment();
+  // Seçili tür o rolü içermiyorsa (ör. evde değerlendirici yok) türün ilk rolüne düş.
+  const demoRole: Role = DEMO_ROLES_FOR[demoSeg].includes(storedRole) ? storedRole : DEMO_ROLES_FOR[demoSeg][0];
   const [status, setStatus] = useState<Status>(demo ? "ready" : "loading");
   useEffect(() => {
     if (demoActive()) {
@@ -108,17 +112,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
   }, [modeKnown, demo, resolve]);
 
+  const demoOrg = DEMO_ORGS[demoSeg];
   const demoMembership: Membership = {
     uid: `demo-${demoRole}`,
-    orgId: DEMO_REF.orgId,
+    orgId: demoOrg.id,
     role: demoRole,
-    siteIds: ["kadikoy", "atasehir", "beylikduzu"],
-    owner: false,
-    name: DEMO_USER[demoRole],
+    siteIds: sampleFor(demoSeg, "demo").map((x) => x.key),
+    // Evde aileyi kuran kişi taramayı da kendisi yapar.
+    owner: demoRole === "org_admin",
+    name: demoSeg === "okul" ? DEMO_USER[demoRole] : roleLabel(demoRole, demoSeg),
     email: "demo",
-    classes: ["3-B"],
-    orgName: "Örnek Koleji",
-    segment: "okul",
+    classes: demoOrg.classes,
+    orgName: demoOrg.name,
+    segment: demoSeg,
   };
 
   const value: AuthState = {

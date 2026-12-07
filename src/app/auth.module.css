@@ -12,3 +12,13 @@
 .hint { font-size: 13px; color: var(--muted); }
 .links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: center; }
 .links button { background: none; border: none; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; color: var(--muted-2); min-height: 44px; }
+
+.segments { border: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.segments legend { margin-bottom: 8px; }
+.segment { display: flex !important; flex-direction: row !important; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--rule-2); border-radius: 14px; cursor: pointer; }
+.segment:has(input:checked) { border-color: var(--signal); background: rgba(226, 84, 28, 0.08); }
+.segment input { margin-top: 3px; accent-color: var(--signal); }
+.segment > span { display: flex; flex-direction: column; gap: 2px; }
+.segment b { font-size: 15px; }
+.segment > span > span { font-size: 12.5px; color: var(--muted-2); line-height: 1.4; }
+@media (max-width: 480px) { .segments { grid-template-columns: minmax(0, 1fr); } }

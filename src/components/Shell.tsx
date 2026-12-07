@@ -8,6 +8,7 @@ import { roleLabel } from "@/core/terms";
 import type { NabizEvent, Role } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
+import { DEMO_ROLES_FOR } from "./session";
 import { firebaseConfigured } from "@/data/firebase-repo";
 import { exitDemo } from "@/data/mode";
 import { allowed, useAuth } from "./AuthProvider";
@@ -23,7 +24,7 @@ const NAV: { key: NavKey; href: string; label: string; icon: IconName; need: Act
   { key: "nabiz", href: "/nabiz", label: "Nabız", icon: "pulse", need: ["nabiz.respond", "guardian.view"] },
   { key: "rapor", href: "/rapor", label: "Rapor", icon: "doc", need: "report.view" },
   { key: "ekip", href: "/ekip", label: "Ekip", icon: "team", need: "team.manage" },
-  { key: "kurum", href: "/kurum", label: "Kurum", icon: "building", need: "org.manage" },
+  { key: "kurum", href: "/kurum", label: "Ayarlar", icon: "building", need: "org.manage" },
 ];
 
 const canAny = (m: Membership | null, need: Action | Action[]) =>
@@ -108,8 +109,8 @@ export default function Shell({
               <label className={styles.role}>
                 <span className="label">Rol (demo)</span>
                 <select className="input" value={m?.role} onChange={(e) => auth.setDemoRole(e.target.value as Role)}>
-                  {DEMO_ROLES.map((r) => (
-                    <option key={r} value={r}>{ROLE_LABEL[r]}</option>
+                  {(m ? DEMO_ROLES_FOR[m.segment] : DEMO_ROLES).map((r) => (
+                    <option key={r} value={r}>{m ? roleLabel(r, m.segment) : ROLE_LABEL[r]}</option>
                   ))}
                 </select>
               </label>
@@ -139,7 +140,7 @@ export default function Shell({
           )}
         </header>
 
-        {auth.demo && m && <DemoBar role={m.role} onRole={auth.setDemoRole} />}
+        {auth.demo && m && <DemoBar m={m} onRole={auth.setDemoRole} />}
 
         {live.length > 0 && active !== "nabiz" && (
           <Link href="/nabiz" className={`${styles.banner} ${live[0].kind === "gercek" ? styles.bannerReal : ""}`}>
@@ -175,24 +176,42 @@ export default function Shell({
   );
 }
 
-/** Tanıtım modunda her ekranın üstünde: kimin gözünden bakıldığı ve çıkış. */
-function DemoBar({ role, onRole }: { role: Role; onRole: (r: Role) => void }) {
+/** Tanıtım modunda her ekranın üstünde: hangi kurum türü, kimin gözünden ve çıkış. */
+function DemoBar({ m, onRole }: { m: Membership; onRole: (r: Role) => void }) {
   const router = useRouter();
   const live = firebaseConfigured();
+  const home = (r: Role) => (r === "guardian" ? "/nabiz" : r === "assessor" ? "/saha" : "/panel");
   return (
     <div className={styles.demoBar}>
       <span className={styles.demoTag}>Tanıtım</span>
       <label>
+        <span className="sr">Kurum türü</span>
+        <select
+          value={m.segment}
+          onChange={(e) => {
+            try {
+              window.localStorage.setItem("ra.demo.seg", e.target.value);
+              window.localStorage.setItem("ra.role", "org_admin");
+            } catch {
+              /* depolama kapalı */
+            }
+            window.location.href = "/panel";
+          }}
+        >
+          {DEMO_SEGMENTS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+        </select>
+      </label>
+      <label>
         <span className="sr">Kimin gözünden</span>
         <select
-          value={role}
+          value={m.role}
           onChange={(e) => {
             const r = e.target.value as Role;
             onRole(r);
-            router.push(r === "guardian" ? "/nabiz" : r === "assessor" ? "/saha" : "/panel");
+            router.push(home(r));
           }}
         >
-          {DEMO_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]} gözünden</option>)}
+          {DEMO_ROLES_FOR[m.segment].map((r) => <option key={r} value={r}>{roleLabel(r, m.segment)} gözünden</option>)}
         </select>
       </label>
       {live && (
@@ -209,6 +228,13 @@ function DemoBar({ role, onRole }: { role: Role; onRole: (r: Role) => void }) {
     </div>
   );
 }
+
+const DEMO_SEGMENTS: { id: Membership["segment"]; label: string }[] = [
+  { id: "okul", label: "Örnek Koleji (okul)" },
+  { id: "kurum", label: "Örnek Holding (şirket)" },
+  { id: "kobi", label: "Örnek Lokanta (KOBİ)" },
+  { id: "ev", label: "Yılmaz ailesi (ev)" },
+];
 
 function Skeleton() {
   return (

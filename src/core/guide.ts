@@ -58,7 +58,7 @@ const RAW: Record<string, G> = {
     "Belirgin çatlak, açığa çıkmış paslı demir ya da sürekli su alan taşıyıcı eleman var. Uzman incelemesi gerekir.",
   ],
   "bina.03": [
-    "Merdiven korkuluklarını salla, pencerelerin açılma kilidine ve camlara bak. Çocuk tırmanabilir mi, cam kırılırsa kesebilir mi?",
+    "Merdiven korkuluklarını salla, pencerelerin açılma kilidine ve camlara bak. Biri tırmanabilir ya da düşebilir mi, cam kırılırsa kesebilir mi?",
     "Korkuluklar sağlam ve yeterince yüksek, pencerelerde emniyet kilidi var, camlar güvenli.",
     "Birkaç yerde gevşek korkuluk ya da kilitsiz pencere var.",
     "Korkuluklar alçak ya da sallanıyor, üst katlarda pencereler tamamen açılabiliyor.",
@@ -142,7 +142,7 @@ const RAW: Record<string, G> = {
 
   // 05 Deprem ve afet
   "afet.01": [
-    "Sınıf, ofis ve koridorlarda dolap, kitaplık, raf ve ekranları hafifçe çek: duvara bağlı mı, devrilir mi?",
+    "Odalarda, ofislerde ve koridorlarda dolap, kitaplık, raf ve ekranları hafifçe çek: duvara bağlı mı, devrilir mi?",
     "Devrilebilecek tüm eşyalar duvara sabit.",
     "Bir kısmı sabit, bir kısmı değil.",
     "Neredeyse hiçbir şey sabit değil; deprem anında devrilecek dolaplar var.",
@@ -198,7 +198,7 @@ const RAW: Record<string, G> = {
     "Hiç düşünülmemiş.",
   ],
   "acil.05": [
-    "Koridorlarda ve sınıflarda 'buradasınız' işaretli kaçış krokisi asılı mı? Kroki binanın şimdiki hâline uyuyor mu?",
+    "Koridorlarda ve odalarda 'buradasınız' işaretli kaçış krokisi asılı mı? Kroki binanın şimdiki hâline uyuyor mu?",
     "Krokiler her katta görünür yerde ve güncel.",
     "Bazı katlarda yok ya da kroki eski.",
     "Hiç kroki yok.",
@@ -270,7 +270,7 @@ const RAW: Record<string, G> = {
     "İkisi de yok.",
   ],
   "siber.02": [
-    "E-posta, okul yönetim sistemi ve sosyal medya yönetici hesaplarında girişte telefona kod geliyor mu?",
+    "E-posta, kurumun kullandığı yazılımlar ve sosyal medya yönetici hesaplarında girişte telefona kod geliyor mu?",
     "Tüm yönetici hesaplarında iki adımlı doğrulama açık.",
     "Bazılarında açık.",
     "Hiçbirinde açık değil.",
@@ -340,7 +340,7 @@ const RAW: Record<string, G> = {
     "Böyle bir liste yok.",
   ],
   "haberlesme.04": [
-    "Acil durumda velileri ya da çalışan yakınlarını kim, hangi yolla (SMS, uygulama, telefon) bilgilendirecek? Bunun yazılı bir sorumlusu var mı?",
+    "Acil durumda aileleri ve yakınları kim, hangi yolla (SMS, uygulama, telefon) bilgilendirecek? Bunun yazılı bir sorumlusu var mı?",
     "Sorumlu kişi ve kanal belirli, hazır mesaj taslakları var.",
     "Kanal belli ama sorumlu kişi belirlenmemiş.",
     "Kimin haber vereceği belli değil.",
@@ -397,6 +397,9 @@ const RAW: Record<string, G> = {
   ],
 };
 
+import type { SegmentId } from "./types";
+import { variant } from "./variants";
+
 export const GUIDE: Record<string, ItemGuide> = Object.fromEntries(
   Object.entries(RAW).map(([id, [look, ok, partial, bad]]) => [id, { look, ok, partial, bad }]),
 );
@@ -404,3 +407,9 @@ export const GUIDE: Record<string, ItemGuide> = Object.fromEntries(
 /** Olasılık ve şiddet ölçeğinin sade açıklaması. */
 export const LIKELIHOOD_TEXT = ["", "Çok düşük: neredeyse hiç olmaz", "Düşük: yıllar içinde bir olabilir", "Orta: olabilir, örnekleri var", "Yüksek: büyük ihtimalle olur", "Çok yüksek: her an olabilir"];
 export const SEVERITY_TEXT = ["", "Çok hafif: küçük aksaklık", "Hafif: basit yaralanma ya da kısa kesinti", "Orta: tedavi gerektiren yaralanma", "Ağır: kalıcı hasar, ağır yaralanma", "Çok ağır: can kaybı riski"];
+
+/** Kurum türüne göre rehber: şirket ve ev için yazılmış metin varsa o, yoksa ana metin. */
+export function guideFor(itemId: string, segment: SegmentId): ItemGuide | undefined {
+  const v = variant(itemId, segment);
+  return v ? { look: v.look, ok: v.ok, partial: v.partial, bad: v.bad } : GUIDE[itemId];
+}

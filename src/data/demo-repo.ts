@@ -3,9 +3,10 @@
 
 import type { Assessment, FindingRecord, Org, Site, SiteEvidence } from "@/core/types";
 import type { Repo } from "./repo";
-import { emptyAssessment, sampleSchool } from "./seed";
+import { DEMO_ORGS, emptyAssessment, sampleFor } from "./seed";
+import type { SegmentId } from "@/core/types";
 
-const KEY = "ra.demo.v3";
+const KEY = "ra.demo.v4";
 
 interface DemoDb {
   orgs: Org[];
@@ -16,24 +17,21 @@ interface DemoDb {
 }
 
 function seed(): DemoDb {
-  const orgId = "ornek";
-  const db: DemoDb = {
-    orgs: [{ id: orgId, name: "Örnek Koleji", segment: "okul" }],
-    sites: [],
-    assessments: [],
-    evidence: {},
-    findings: {},
-  };
-  for (const s of sampleSchool("demo-assessor")) {
-    db.sites.push({ id: s.key, orgId, ...s.site });
-    db.assessments.push({
-      ...emptyAssessment(orgId, s.key, "okul", "demo-assessor"),
-      id: `as-${s.key}`,
-      startedAt: "2026-11-30T08:00:00Z",
-      answers: s.answers,
-    });
-    db.evidence[`${orgId}/${s.key}`] = s.evidence;
-    db.findings[`${orgId}/${s.key}`] = s.findings;
+  const db: DemoDb = { orgs: [], sites: [], assessments: [], evidence: {}, findings: {} };
+  for (const segment of Object.keys(DEMO_ORGS) as SegmentId[]) {
+    const { id: orgId, name } = DEMO_ORGS[segment];
+    db.orgs.push({ id: orgId, name, segment });
+    for (const s of sampleFor(segment, "demo-assessor")) {
+      db.sites.push({ id: s.key, orgId, ...s.site });
+      db.assessments.push({
+        ...emptyAssessment(orgId, s.key, segment, "demo-assessor"),
+        id: `as-${orgId}-${s.key}`,
+        startedAt: "2026-11-30T08:00:00Z",
+        answers: s.answers,
+      });
+      db.evidence[`${orgId}/${s.key}`] = s.evidence;
+      db.findings[`${orgId}/${s.key}`] = s.findings;
+    }
   }
   return db;
 }

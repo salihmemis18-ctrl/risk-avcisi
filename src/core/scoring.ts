@@ -1,7 +1,8 @@
 // Risk Avcısı puanlama motoru.
 // Saf fonksiyonlar: aynı girdi her zaman aynı sonucu verir; sunucuda ve cihazda aynı çalışır.
 
-import { AREA_BY_ID, areasFor, itemsFor, ITEM_BY_ID } from "./checklist";
+import { AREA_BY_ID, areasFor, itemFor, itemsFor, ITEM_BY_ID } from "./checklist";
+import { variant } from "./variants";
 import { FINDING_TEXT } from "./findings-text";
 import type {
   AnswerStatus,
@@ -105,8 +106,8 @@ export function deriveFindings(a: Assessment, records: Record<string, FindingRec
       id: `${a.id}:${item.id}`,
       itemId: item.id,
       area: item.area,
-      title: FINDING_TEXT[item.id] ?? item.question,
-      question: item.question,
+      title: variant(item.id, a.segment)?.finding ?? FINDING_TEXT[item.id] ?? item.question,
+      question: itemFor(item.id, a.segment)?.question ?? item.question,
       record,
       owner: record?.owner,
       closedAt: record?.closedAt,

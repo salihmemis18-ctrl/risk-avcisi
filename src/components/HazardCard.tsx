@@ -41,7 +41,7 @@ export default function HazardCard({
         <p className={s.hint}>
           {canEdit
             ? "İl ve ilçeyi girince taşkın, heyelan, yangın gibi tehlikeler kendiliğinden gelir; deprem için AFAD haritasındaki değeri yazarsın."
-            : "Bu kampüsün konum tehlikesi henüz girilmedi."}
+            : "Bu yerin konum tehlikesi henüz girilmedi."}
         </p>
       )}
 
@@ -151,7 +151,7 @@ function Editor({ site, orgId, onDone, onCancel }: { site: Site; orgId: string; 
       <p className={s.hint}>
         Değeri{" "}
         <a href="https://tdth.afad.gov.tr" target="_blank" rel="noreferrer">tdth.afad.gov.tr</a>{" "}
-        adresinden e-Devlet ile girip kampüsün adresini sorgulayarak alın (PGA 475 katmanı). Bina güçlendirme kararı için yapı uzmanı raporu gerekir.
+        adresinden e-Devlet ile girip binanın adresini sorgulayarak alın (PGA 475 katmanı). Bina güçlendirme kararı için yapı uzmanı raporu gerekir.
       </p>
       {err && <p className="signal" role="alert">{err}</p>}
       <div className={s.actions}>

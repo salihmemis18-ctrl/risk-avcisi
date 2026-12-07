@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { AREA_BY_ID } from "@/core/checklist";
+import { AREA_BY_ID, areaName } from "@/core/checklist";
 import { TERMS } from "@/core/terms";
 import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import { getRepo } from "@/data";
@@ -93,7 +93,7 @@ export default function PanelPage() {
                 <ul className={styles.areas}>
                   {s.scores.map((a) => (
                     <li key={a.area}>
-                      <span>{String(AREA_BY_ID[a.area].no).padStart(2, "0")} {AREA_BY_ID[a.area].name}</span>
+                      <span>{String(AREA_BY_ID[a.area].no).padStart(2, "0")} {areaName(a.area, m.segment)}</span>
                       <span className="m">{a.score ?? "—"}</span>
                       <div className={`bar ${a.score !== null && a.score < 75 ? "low" : ""}`}><div style={{ width: `${a.score ?? 0}%` }} /></div>
                     </li>
@@ -148,7 +148,7 @@ export default function PanelPage() {
                     {open.slice(0, 8).map((f) => (
                       <tr key={f.id}>
                         <td style={{ whiteSpace: "nowrap" }}><span className={`sev ${f.level}`} />{LEVEL_LABEL[f.level]}</td>
-                        <td style={{ minWidth: 240 }}>{f.title}<div className="muted" style={{ fontSize: 13 }}>{AREA_BY_ID[f.area].name}</div></td>
+                        <td style={{ minWidth: 240 }}>{f.title}<div className="muted" style={{ fontSize: 13 }}>{areaName(f.area, m.segment)}</div></td>
                         <td>{STATE_LABEL[f.state]}</td>
                         <td>{f.owner ?? <span className="muted">Atanmadı</span>}</td>
                         <td className={`m ${isOverdue(f) ? "signal" : ""}`} style={{ whiteSpace: "nowrap" }}>

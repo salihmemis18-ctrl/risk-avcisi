@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Risk Avcısı — Firestore güvenlik kuralları (v0.5)
+// Risk Avcısı — Firestore güvenlik kuralları (v0.6)
 // İlke: her okuma ve yazma, kullanıcının o kurumdaki üyelik belgesine bakılarak verilir.
 // Bir kurumun kullanıcısı başka kurumun hiçbir verisini göremez. Kimse kendi rolünü yükseltemez.
 
@@ -161,7 +161,9 @@ service cloud.firestore {
         match /responses/{rid} {
           allow read: if platformAdmin()
                       || (signedIn() && rid == uid() && isMember(orgId))
-                      || admin(orgId) || hasRole(orgId, ['site_admin']);
+                      || admin(orgId) || hasRole(orgId, ['site_admin'])
+                      // Evde aile üyeleri birbirinin durumunu görür.
+                      || (isMember(orgId) && orgDoc(orgId).data.segment == 'ev');
           allow create, update: if isMember(orgId) && rid == uid()
                                 && request.resource.data.status in ['guvende', 'yardim', 'mahsur']
                                 && (!('note' in request.resource.data) || request.resource.data.note.size() <= 300)

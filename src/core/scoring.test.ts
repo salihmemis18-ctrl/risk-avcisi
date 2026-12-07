@@ -218,3 +218,28 @@ describe("kontrol edilemedi", () => {
     expect(r.cert.level).toBe("yok");
   });
 });
+
+describe("kurum türüne göre metinler", () => {
+  it("şirket ve ev karşılıkları eksiksiz ve maddeler o türde var", async () => {
+    const { VARIANT_IDS, variant } = await import("./variants");
+    const { itemsFor, itemFor, areasFor } = await import("./checklist");
+    for (const [seg, ids] of Object.entries(VARIANT_IDS)) {
+      const present = new Set(itemsFor(seg as never).map((i) => i.id));
+      for (const id of ids!) {
+        expect(present.has(id), `${seg} ${id}`).toBe(true);
+        const v = variant(id, seg as never)!;
+        expect([v.question, v.look, v.ok, v.partial, v.bad, v.finding].every((x) => x.length > 3)).toBe(true);
+      }
+    }
+    expect(itemFor("koruma.02", "kurum")!.question).toMatch(/mobbing/);
+    expect(itemFor("koruma.02", "okul")!.question).toMatch(/akran/);
+    expect(areasFor("kurum").find((a) => a.id === "koruma")!.name).toMatch(/Çalışan/);
+    expect(itemFor("erisim.01", "kurum")!.basis).not.toMatch(/MEB/);
+  });
+  it("şirket bulgusu şirket diliyle yazılır", () => {
+    const a = make((id) => (id === "koruma.02" ? "uygun_degil" : "uygun"));
+    a.segment = "kurum";
+    const f = deriveFindings(a).find((x) => x.itemId === "koruma.02")!;
+    expect(f.title).toMatch(/mobbing/);
+  });
+});

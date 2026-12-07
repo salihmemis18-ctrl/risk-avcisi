@@ -3,16 +3,25 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { SegmentId } from "@/core/types";
-import { createOrg, firebase, seedSampleSchool } from "@/data/firebase-repo";
+import { createOrg, firebase, seedSample } from "@/data/firebase-repo";
+import { TERMS } from "@/core/terms";
 import { useAuth } from "@/components/AuthProvider";
 import styles from "../auth.module.css";
 
-const SEGMENTS: { id: SegmentId; label: string }[] = [
-  { id: "okul", label: "Okul / kolej" },
-  { id: "kurum", label: "Kurum / holding" },
-  { id: "kobi", label: "KOBİ / işletme" },
-  { id: "ev", label: "Ev / aile" },
+const SEGMENTS: { id: SegmentId; label: string; d: string }[] = [
+  { id: "okul", label: "Okul / kolej", d: "Kampüsler, sınıflar, öğretmen ve veli ekranları" },
+  { id: "kurum", label: "Şirket / holding", d: "Lokasyonlar (merkez, fabrika, depo), birimler, çalışanlar" },
+  { id: "kobi", label: "KOBİ / işletme", d: "Şubeler, ekipler, çalışanlar; sade kontrol listesi" },
+  { id: "ev", label: "Ev / aile", d: "Evin hazırlığı ve deprem anında aileye “iyiyim” bildirimi" },
 ];
+const ORG_PLACEHOLDER: Record<SegmentId, string> = { okul: "Ör. Deniz Koleji", kurum: "Ör. Deniz Holding A.Ş.", kobi: "Ör. Deniz Lokantası", ev: "Ör. Yılmaz ailesi" };
+const ORG_LABEL: Record<SegmentId, string> = { okul: "Okulun adı", kurum: "Şirketin adı", kobi: "İşletmenin adı", ev: "Aile adı" };
+const SAMPLE_DESC: Record<SegmentId, string> = {
+  okul: "Üç kampüslü örnek bir okul yüklenir.",
+  kurum: "Genel merkez, fabrika ve depo ile örnek bir holding yüklenir.",
+  kobi: "İki şubeli örnek bir lokanta yüklenir.",
+  ev: "Örnek bir ev ve hazırlık durumu yüklenir.",
+};
 const FIRST_SITE: Record<SegmentId, string> = {
   okul: "Ör. Kadıköy kampüsü",
   kurum: "Ör. Genel merkez",
@@ -43,20 +52,20 @@ export default function KurulumPage() {
     setErr(null);
     try {
       if (orgName.trim().length < 2) throw new Error(segment === "ev" ? "Ailenize bir ad verin (ör. Yılmaz ailesi)." : "Kurum adını yaz.");
-      if (!sample && site.trim().length < 2) throw new Error("İlk kampüsün ya da şubenin adını yaz.");
-      setBusy("Kurum oluşturuluyor…");
+      if (!sample && site.trim().length < 2) throw new Error(`İlk ${TERMS[segment].site} adını yaz.`);
+      setBusy("Kuruluyor…");
       const name = firebase().auth.currentUser?.displayName || email || "Kurucu";
       const orgId = await createOrg({
         uid: uid!,
         email: email ?? "",
         name,
         orgName: orgName.trim(),
-        segment: sample ? "okul" : segment,
+        segment,
         firstSite: sample ? undefined : site.trim(),
       });
       if (sample) {
         setBusy("Örnek veriler yükleniyor…");
-        await seedSampleSchool(orgId, uid!);
+        await seedSample(orgId, uid!, segment);
       }
       await refresh();
     } catch (x) {
@@ -74,21 +83,24 @@ export default function KurulumPage() {
   return (
     <main className={styles.screen}>
       <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
-      <h1>Kurumunu kur</h1>
+      <h1>Hesabını kur</h1>
       <p className="muted" style={{ margin: 0 }}>
         Kurumu kuran kişi yönetici olur; diğerlerini sonra e-postayla davet edersin. Bir kuruma davet edildiysen buradan
         kurum açma: davet eden kişiden, davetin senin e-postana gönderildiğini teyit et ve yeniden giriş yap.
       </p>
       <form onSubmit={submit} className={styles.form}>
+        <fieldset className={styles.segments}>
+          <legend className="label">Ne için kullanacaksın?</legend>
+          {SEGMENTS.map((x) => (
+            <label key={x.id} className={styles.segment}>
+              <input type="radio" name="segment" value={x.id} checked={segment === x.id} onChange={() => setSegment(x.id)} />
+              <span><b>{x.label}</b><span>{x.d}</span></span>
+            </label>
+          ))}
+        </fieldset>
         <label>
-          <span className="label">{segment === "ev" && !sample ? "Aile adı" : "Kurum adı"}</span>
-          <input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={segment === "ev" && !sample ? "Ör. Yılmaz ailesi" : "Ör. Deniz Koleji"} required />
-        </label>
-        <label>
-          <span className="label">Kurum türü</span>
-          <select value={sample ? "okul" : segment} disabled={sample} onChange={(e) => setSegment(e.target.value as SegmentId)}>
-            {SEGMENTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
+          <span className="label">{ORG_LABEL[segment]}</span>
+          <input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={ORG_PLACEHOLDER[segment]} required />
         </label>
         {!sample && (
           <label>
@@ -100,11 +112,11 @@ export default function KurulumPage() {
           <input type="checkbox" checked={sample} onChange={(e) => setSample(e.target.checked)} />
           <span>
             Örnek verilerle doldur
-            <span className={styles.hint}><br />Üç kampüslü örnek bir okul yüklenir. Göstermek ve denemek için.</span>
+            <span className={styles.hint}><br />{SAMPLE_DESC[segment]} Göstermek ve denemek için.</span>
           </span>
         </label>
         {err && <p className="signal" role="alert">{err}</p>}
-        <button type="submit" className="btn btn-signal" disabled={!!busy}>{busy ?? "Kurumu oluştur"}</button>
+        <button type="submit" className="btn btn-signal" disabled={!!busy}>{busy ?? (segment === "ev" ? "Aileyi oluştur" : "Oluştur")}</button>
       </form>
       <div className={styles.links}>
         <span className="muted">{email}</span>
