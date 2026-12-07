@@ -1,7 +1,7 @@
 "use client";
 
 import { AREA_BY_ID, CHECKLIST_VERSION } from "@/core/checklist";
-import { CERT_LABEL, isOverdue, LEVEL_LABEL } from "@/core/scoring";
+import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import type { RiskLevel } from "@/core/types";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
@@ -64,16 +64,16 @@ export default function RaporPage() {
 
             <section className={styles.summary}>
               <div className={styles.score}>
-                <span className="label">Genel puan</span>
+                <span className="label">{s.provisional ? "Ön puan (tarama sürüyor)" : "Genel puan"}</span>
                 <strong className="m">{s.overall ?? "—"}</strong>
                 <span>/100</span>
               </div>
               <div>
-                <span className="label">Belge seviyesi</span>
+                <span className="label">Hazırlık seviyesi</span>
                 <p className={styles.cert}>{CERT_LABEL[s.cert.level]}</p>
                 <p className={styles.lede}>
                   {count("kritik") > 0
-                    ? `${count("kritik")} kritik bulgu açık. Kritik bulgular 7 gün içinde kapatılmalıdır; açıkken belge verilmez.`
+                    ? `${count("kritik")} kritik bulgu açık. Kritik bulgular 7 gün içinde kapatılmalıdır; açıkken hazırlık seviyesi verilmez.`
                     : "Açık kritik bulgu yok."}{" "}
                   {weakest.length > 0 && `En zayıf alanlar: ${weakest.map((a) => `${AREA_BY_ID[a.area].name} (${a.score})`).join(" ve ")}.`}
                 </p>
@@ -139,7 +139,7 @@ export default function RaporPage() {
 
             {s.cert.missing.length > 0 && (
               <section className="section">
-                <h2>Bir üst belge seviyesi için</h2>
+                <h2>Bir üst hazırlık seviyesi için</h2>
                 <ul className={styles.missing}>{s.cert.missing.map((m) => <li key={m}>{m}</li>)}</ul>
               </section>
             )}
@@ -152,8 +152,9 @@ export default function RaporPage() {
                 10–14 Yüksek (30 gün), 5–9 Orta (90 gün), 1–4 Düşük.
               </p>
               <p>
-                Belge seviyeleri: Temel 60 ve üzeri; İleri 75 ve üzeri ile son 12 ayda tatbikat; Örnek 90 ve üzeri, hiçbir alan 70&apos;in altında
-                değil ve Nabız yoklaması test edilmiş. Açık kritik bulgu varken hiçbir belge verilmez.
+                Hazırlık seviyeleri yalnızca tamamlanmış taramada verilir: Temel 60 ve üzeri, açık kritik bulgu yok; İleri 75 ve üzeri, son 12
+                ayda tatbikat ve açık yüksek bulgu yok; Örnek 90 ve üzeri, hiçbir alan 70&apos;in altında değil ve Nabız yoklaması test edilmiş.
+                Tarama bitmeden gösterilen puan ön puandır. {CERT_NOTE}
               </p>
               <p>
                 Bu rapor belirtilen tarihteki saha gözlemine dayanır; resmi denetimlerin, yapı güvenliği incelemesinin veya iş güvenliği

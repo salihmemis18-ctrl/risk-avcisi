@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AREA_BY_ID } from "@/core/checklist";
 import { TERMS } from "@/core/terms";
-import { CERT_LABEL, isOverdue, LEVEL_LABEL } from "@/core/scoring";
+import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
 import { EmptyOrg, Redirect } from "@/components/EmptyOrg";
@@ -54,10 +54,10 @@ export default function PanelPage() {
             </header>
 
             <section className={styles.kpis}>
-              <div><span className="label">Genel puan</span><strong className="m">{s.overall ?? "—"}</strong></div>
+              <div><span className="label">{s.provisional ? "Ön puan" : "Genel puan"}</span><strong className="m">{s.overall ?? "—"}</strong>{s.provisional && <span className="muted" style={{ fontSize: 12 }}>Tarama %{Math.round((s.progress.answered / s.progress.total) * 100)} · kesin değil</span>}</div>
               <div><span className="label">Açık kritik</span><strong className={`m ${critical.length ? "signal" : ""}`}>{critical.length}</strong></div>
               <div><span className="label">Geciken eylem</span><strong className={`m ${late.length ? "signal" : ""}`}>{late.length}</strong></div>
-              <div><span className="label">Belge</span><strong>{CERT_LABEL[s.cert.level]}</strong></div>
+              <div><span className="label">Hazırlık seviyesi</span><strong>{CERT_LABEL[s.cert.level]}</strong></div>
             </section>
 
             <HazardCard site={row.site} orgId={org.id} canEdit={allowed(m, "org.manage")} onSaved={reload} compact />
@@ -66,7 +66,7 @@ export default function PanelPage() {
               <h2 className={styles.h2}>{t.Sites}</h2>
               <div className={styles.scroll}>
                 <table>
-                  <thead><tr><th>{t.Site}</th><th>Puan</th><th>Açık kritik</th><th>Açık bulgu</th><th>Belge</th><th>Tarama</th></tr></thead>
+                  <thead><tr><th>{t.Site}</th><th>Puan</th><th>Açık kritik</th><th>Açık bulgu</th><th>Seviye</th><th>Tarama</th></tr></thead>
                   <tbody>
                     {rows.map((r) => {
                       const o = r.s.findings.filter((f) => f.state !== "kapandi");
@@ -74,7 +74,7 @@ export default function PanelPage() {
                       return (
                         <tr key={r.site.id} className={r.site.id === row.site.id ? "active" : undefined}>
                           <td><button type="button" className="linklike" onClick={() => setSelected(r.site.id)}>{r.site.name}</button></td>
-                          <td className="m">{r.s.overall ?? "—"}</td>
+                          <td className="m">{r.s.overall ?? "—"}{r.s.provisional && r.s.overall !== null ? <span className="muted"> ön</span> : null}</td>
                           <td className={`m ${k ? "signal" : ""}`}>{k}</td>
                           <td className="m">{o.length}</td>
                           <td>{CERT_LABEL[r.s.cert.level]}</td>
@@ -102,7 +102,7 @@ export default function PanelPage() {
               </section>
 
               <section className="section">
-                <h2 className={styles.h2}>Belge durumu</h2>
+                <h2 className={styles.h2}>Hazırlık seviyesi</h2>
                 <p className={styles.cert}>
                   <strong>{CERT_LABEL[s.cert.level]}</strong>
                   {s.cert.missing.length > 0 && <span className="muted"> · bir üst seviye için:</span>}
@@ -111,6 +111,7 @@ export default function PanelPage() {
                   {s.cert.missing.map((m) => <li key={m}>{m}</li>)}
                   {s.cert.missing.length === 0 && <li>En üst seviyedesiniz.</li>}
                 </ul>
+                <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>{CERT_NOTE}</p>
                 <div className={styles.evidence}>
                   <div className="row"><span>Son tatbikat</span><span className="m">{fmtDate(row.evidence.lastDrillAt)}</span></div>
                   <div className="row"><span>Nabız testi</span><span className="m">{fmtDate(row.evidence.nabizTestedAt)}</span></div>

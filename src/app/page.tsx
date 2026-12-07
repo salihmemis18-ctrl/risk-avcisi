@@ -11,7 +11,7 @@ const FEATURES = [
   { icon: "check", t: "Eylem takibi", d: "Her bulguya sorumlu atanır. Bulgu, ne yapıldığı yazılıp fotoğrafı eklenmeden kapanmaz." },
   { icon: "pulse", t: "Nabız", d: "Deprem anında tek tuş: Güvendeyim, yardım lazım, mahsur kaldım. Kim nerede, dakikasında bilinir." },
   { icon: "bell", t: "Veli bildirimi", d: "Çocuğunuz güvende mi, nereden teslim alacaksınız? Okulu aramadan öğrenirsiniz." },
-  { icon: "badge", t: "Belge", d: "Temel, İleri, Örnek. Açık kritik bulgu varken hiçbir belge verilmez." },
+  { icon: "badge", t: "Hazırlık seviyesi", d: "Temel, İleri, Örnek. Tarama bitmeden ve açık kritik bulgu varken seviye verilmez." },
   { icon: "map", t: "Konum tehlikesi", d: "Kampüsün ilçesinden taşkın, heyelan, yangın riski kendiliğinden gelir; deprem için AFAD haritasındaki ivme değeri işlenir." },
   { icon: "team", t: "Ekip ve roller", d: "Müdür, değerlendirici, öğretmen, veli. Herkes yalnızca kendi işini ve kendi kampüsünü görür." },
   { icon: "lock", t: "KVKK ve güvenlik", d: "Kurumlar birbirinin verisini göremez. Öğrenci adı tutulmaz; veli yalnızca sınıfının durumunu görür." },
@@ -20,14 +20,14 @@ const FEATURES = [
 const AUDIENCES = [
   { t: "Okullar", d: "Özel okullar ve kolej zincirleri. Kampüs kampüs puan, veliye anında bilgi." },
   { t: "Kurumlar", d: "Holdingler ve çok lokasyonlu şirketler. Kriz anında binlerce çalışanın durumu tek ekranda." },
-  { t: "KOBİ'ler", d: "Üç görevle Temel belgeye ulaşan sade bir yol. İş güvenliği firmanızla birlikte." },
+  { t: "KOBİ'ler", d: "Üç görevle Temel seviyeye ulaşan sade bir yol. İş güvenliği firmanızla birlikte." },
   { t: "Aileler", d: "Evin puanı, deprem çantası, toplanma noktası ve Nabız çemberi." },
 ];
 
 const RULES = [
   { t: "Ekipman satmayız.", d: "Değerlendirdiğimiz kuruma kamera, kilit, söndürücü satmayız. Bulgumuz satış fırsatı değildir." },
   { t: "Kanıtsız kapanış yok.", d: "Bir bulgu, ne yapıldığı yazılmadan ve kayda geçmeden kapatılamaz." },
-  { t: "Kritik açıkken belge yok.", d: "Puan ne kadar yüksek olursa olsun, açık kritik bulgu varken belge verilmez." },
+  { t: "Kritik açıkken seviye yok.", d: "Ortalama ne kadar yüksek olursa olsun, tek bir hayati eksik varken hazırlık seviyesi verilmez." },
   { t: "Veri kurumundur.", d: "KVKK'ya uygun saklanır; bir kurum başka kurumun hiçbir verisini göremez." },
 ];
 
@@ -57,7 +57,7 @@ export default function Home() {
         <nav aria-label="Sayfa">
           <a href="#nasil">Nasıl çalışır</a>
           <a href="#kimler">Kimler için</a>
-          <a href="#belge">Belge</a>
+          <a href="#belge">Seviyeler</a>
           <a href="#pilot">Pilot</a>
         </nav>
         <Link href="/giris" className={s.navBtn}>Giriş</Link>
@@ -171,13 +171,14 @@ export default function Home() {
       </section>
 
       <section id="belge" className={s.section}>
-        <p className={s.eyebrow} data-reveal>Belge</p>
+        <p className={s.eyebrow} data-reveal>Hazırlık seviyesi</p>
         <h2 data-reveal>Bayrak asmak kolay.<br />Hak etmek değil.</h2>
         <div className={s.certs}>
           <div data-reveal><span>Temel</span><strong>60+</strong><p>Açık kritik bulgu yok.</p></div>
-          <div data-reveal><span>İleri</span><strong>75+</strong><p>Son 12 ayda tatbikat yapılmış.</p></div>
+          <div data-reveal><span>İleri</span><strong>75+</strong><p>Son 12 ayda tatbikat, açık yüksek bulgu yok.</p></div>
           <div data-reveal className={s.certTop}><span>Örnek</span><strong>90+</strong><p>Hiçbir alan 70&apos;in altında değil, Nabız test edilmiş.</p></div>
         </div>
+        <p className={s.note} data-reveal>Seviye yalnızca tamamlanmış taramaya verilir. İleri ve Örnek için açık yüksek bulgu da olmamalıdır. Hazırlık seviyesi resmî belge, AFAD onayı veya akredite sertifika değildir.</p>
       </section>
 
       <section className={s.section}>

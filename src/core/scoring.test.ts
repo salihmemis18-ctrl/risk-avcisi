@@ -137,3 +137,23 @@ describe("konum tehlikesi", () => {
     expect(foldTr("Beşiktaş Çağlayan Üsküdar Göztepe")).toBe("Besiktas Caglayan Uskudar Goztepe");
   });
 });
+
+describe("hazırlık seviyesi kuralları", () => {
+  const drill = { lastDrillAt: "2026-05-01T00:00:00Z", nabizTestedAt: "2026-06-01T00:00:00Z" };
+  it("eksik taramaya seviye verilmez ve puan ön puandır", () => {
+    const a = make(() => "uygun");
+    const first = Object.keys(a.answers)[0];
+    delete a.answers[first];
+    const r = summarize(a, drill, NOW);
+    expect(r.provisional).toBe(true);
+    expect(r.cert.level).toBe("yok");
+    expect(r.cert.missing[0]).toMatch(/tamamlanmalı/);
+  });
+  it("açık yüksek bulgu İleri ve Örnek'i engeller", () => {
+    const a = make(() => "uygun");
+    a.answers["yangin.05"] = { ...a.answers["yangin.05"], status: "uygun_degil", likelihood: 3, severity: 4 };
+    const r = summarize(a, drill, NOW);
+    expect(r.findings.some((f) => f.level === "yuksek")).toBe(true);
+    expect(r.cert.level).toBe("temel");
+  });
+});

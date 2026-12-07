@@ -138,26 +138,33 @@ export function certificate(
   findings: Finding[],
   evidence: SiteEvidence,
   now: Date = new Date(),
+  prog?: { answered: number; total: number },
 ): CertificateResult {
   const openCritical = findings.filter((f) => f.level === "kritik" && f.state !== "kapandi").length;
+  const openHigh = findings.filter((f) => f.level === "yuksek" && f.state !== "kapandi").length;
+  const complete = !prog || prog.answered >= prog.total;
   const drillOk =
     !!evidence.lastDrillAt && now.getTime() - new Date(evidence.lastDrillAt).getTime() <= YEAR_MS;
   const nabizOk = !!evidence.nabizTestedAt;
   const minArea = Math.min(...scores.filter((s) => s.score !== null).map((s) => s.score as number));
   const o = overall ?? 0;
 
-  const temel = o >= 60 && openCritical === 0;
-  const ileri = temel && o >= 75 && drillOk;
+  // Eksik taramaya seviye verilmez; yüksek ortalama hayati bir eksiği gizleyemez.
+  const temel = complete && o >= 60 && openCritical === 0;
+  const ileri = temel && o >= 75 && drillOk && openHigh === 0;
   const ornek = ileri && o >= 90 && minArea >= 70 && nabizOk;
 
   const level: CertificateLevel = ornek ? "ornek" : ileri ? "ileri" : temel ? "temel" : "yok";
 
   const missing: string[] = [];
+  if (!complete && prog) missing.push(`Saha taraması tamamlanmalı (${prog.answered}/${prog.total} madde)`);
   if (openCritical > 0) missing.push(`${openCritical} açık kritik bulgu kapatılmalı`);
   const target = level === "yok" ? 60 : level === "temel" ? 75 : level === "ileri" ? 90 : null;
   if (target !== null && o < target) missing.push(`Genel puan ${target} olmalı (şu an ${o})`);
   if ((level === "temel" || (level === "yok" && o >= 75)) && !drillOk)
     missing.push("Son 12 ayda tatbikat kaydı gerekli");
+  if ((level === "temel" || level === "yok") && openHigh > 0)
+    missing.push(`${openHigh} açık yüksek bulgu kapatılmalı (İleri ve Örnek için)`);
   if (level === "ileri") {
     if (minArea < 70) missing.push("Hiçbir alan 70'in altında olmamalı");
     if (!nabizOk) missing.push("Nabız yoklaması test edilmeli");
@@ -165,8 +172,11 @@ export function certificate(
   return { level, missing };
 }
 
+/** Hazırlık seviyesi resmî bir belge ya da sertifika değildir. */
+export const CERT_NOTE = "Hazırlık seviyesi Risk Avcısı değerlendirmesidir; resmî belge, AFAD onayı veya akredite sertifika değildir.";
+
 export const CERT_LABEL: Record<CertificateLevel, string> = {
-  yok: "Belge yok",
+  yok: "Henüz yok",
   temel: "Temel",
   ileri: "İleri",
   ornek: "Örnek",
@@ -210,6 +220,9 @@ export function summarize(
   const scores = areaScores(a);
   const overall = overallScore(scores);
   const findings = deriveFindings(a, records);
-  const cert = certificate(overall, scores, findings, evidence, now);
-  return { scores, overall, findings, cert, progress: progress(a) };
+  const prog = progress(a);
+  const cert = certificate(overall, scores, findings, evidence, now, prog);
+  /** Tarama bitmeden puan "ön puan"dır. */
+  const provisional = prog.answered < prog.total;
+  return { scores, overall, findings, cert, progress: prog, provisional };
 }

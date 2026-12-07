@@ -250,7 +250,7 @@ function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Si
     const { endEvent } = await import("@/data/nabiz");
     await endEvent(m.orgId, ev.id);
     if (ev.kind === "tatbikat") {
-      // Tatbikat, belge şartı olan "Nabız test edildi" kanıtını kampüslere işler.
+      // Tatbikat, hazırlık seviyesi şartı olan "Nabız test edildi" kanıtını kampüslere işler.
       const targets = ev.siteIds.length ? ev.siteIds : sites.map((x) => x.id);
       const repo = getRepo();
       await Promise.all(
@@ -331,7 +331,7 @@ function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Si
           <h2 className={s.h2}>Olayı bitir</h2>
           <p className={s.hint} style={{ marginBottom: 12 }}>
             {ev.kind === "tatbikat"
-              ? "Tatbikat bitince ilgili kampüslere “Nabız test edildi” kaydı düşer; bu, Örnek belge şartlarından biridir."
+              ? "Tatbikat bitince ilgili kampüslere “Nabız test edildi” kaydı düşer; bu, Örnek hazırlık seviyesinin şartlarından biridir."
               : "Herkesin durumu netleşince olayı bitir. Kayıtlar geçmişte kalır."}
           </p>
           {confirm ? (
