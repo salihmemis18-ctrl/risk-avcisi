@@ -5,10 +5,12 @@ import { useEffect, useMemo, useState } from "react";
 import { AREA_BY_ID, itemsFor } from "@/core/checklist";
 import { LEVEL_LABEL, riskLevel } from "@/core/scoring";
 import type { Answer, AnswerStatus, Scale } from "@/core/types";
-import { DEMO_REF, getRepo } from "@/data";
+import { getRepo } from "@/data";
 import { useSiteData } from "@/components/useSiteData";
-import { useRole } from "@/components/session";
-import { can, ROLE_LABEL } from "@/core/permissions";
+import { useSelectedSite } from "@/components/session";
+import { ROLE_LABEL } from "@/core/permissions";
+import { allowed, useAuth } from "@/components/AuthProvider";
+import { useGuard } from "@/components/Shell";
 import styles from "./saha.module.css";
 
 const STATUSES: { id: AnswerStatus; label: string }[] = [
@@ -36,21 +38,27 @@ function useOnline() {
 }
 
 export default function SahaPage() {
-  const { data, error, setData } = useSiteData(DEMO_REF);
+  const auth = useAuth();
+  const m = useGuard();
+  const [selected, setSelected] = useSelectedSite();
+  const { data, error, setData, reload } = useSiteData(m?.orgId, selected);
   const online = useOnline();
-  const [role, setRole] = useRole();
-  const items = useMemo(() => (data ? itemsFor(data.assessment.segment) : []), [data?.assessment.segment]);
+  const items = useMemo(() => (data?.assessment ? itemsFor(data.assessment.segment) : []), [data?.assessment?.segment]);
   const [index, setIndex] = useState<number | null>(null);
 
   // İlk açılışta ilk cevaplanmamış maddeye git.
   useEffect(() => {
-    if (!data || index !== null) return;
-    const first = items.findIndex((i) => !data.assessment.answers[i.id]);
+    if (!data?.assessment || index !== null) return;
+    const answers = data.assessment.answers;
+    const first = items.findIndex((i) => !answers[i.id]);
     setIndex(first === -1 ? 0 : first);
   }, [data, items, index]);
 
+  // Kampüs değişince ilk cevaplanmamış maddeden başla.
+  useEffect(() => setIndex(null), [data?.site.id]);
+
   const item = index === null ? undefined : items[index];
-  const saved = item && data ? data.assessment.answers[item.id] : undefined;
+  const saved = item && data?.assessment ? data.assessment.answers[item.id] : undefined;
 
   const [status, setStatus] = useState<AnswerStatus | null>(null);
   const [likelihood, setLikelihood] = useState<Scale>(3);
@@ -68,40 +76,61 @@ export default function SahaPage() {
   }, [item?.id]);
 
   if (error) return <main className={styles.screen}><p>{error}</p></main>;
-  if (!can(role, "saha.answer"))
+  if (!m) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
+  if (!allowed(m, "saha.answer"))
     return (
       <main className={styles.screen}>
         <span className="label">Saha taraması</span>
         <h1 style={{ fontSize: 26 }}>Bu ekran değerlendirici içindir.</h1>
-        <p className="muted">Şu anki rolün: {ROLE_LABEL[role]}. Demoda rolü değiştirerek deneyebilirsin.</p>
-        <button type="button" className="btn btn-ink" onClick={() => setRole("assessor")}>Değerlendirici olarak devam et</button>
+        <p className="muted">Şu anki rolün: {ROLE_LABEL[m.role]}.{auth.demo ? " Demoda rolü değiştirerek deneyebilirsin." : ""}</p>
+        {auth.demo && <button type="button" className="btn btn-ink" onClick={() => auth.setDemoRole("assessor")}>Değerlendirici olarak devam et</button>}
         <Link href="/panel">Panele dön</Link>
       </main>
     );
-  if (!data || !item || index === null) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
+  if (data && !data.assessment)
+    return (
+      <main className={styles.screen}>
+        <span className="label">{data.site.name} · Saha taraması</span>
+        <h1 style={{ fontSize: 26 }}>Bu kampüste henüz tarama yok.</h1>
+        <button
+          type="button"
+          className="btn btn-signal"
+          onClick={async () => {
+            const org = await getRepo().getOrg(m.orgId);
+            await getRepo().createAssessment({ orgId: m.orgId, siteId: data.site.id }, org?.segment ?? "okul", m.uid);
+            await reload();
+          }}
+        >
+          Taramayı başlat
+        </button>
+      </main>
+    );
+  if (!data || !data.assessment || !item || index === null) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
 
   const area = AREA_BY_ID[item.area];
   const inArea = items.filter((i) => i.area === item.area);
   const posInArea = inArea.findIndex((i) => i.id === item.id) + 1;
-  const answeredCount = items.filter((i) => data.assessment.answers[i.id]).length;
+  const answeredCount = items.filter((i) => assessment.answers[i.id]).length;
   const needsRisk = status === "uygun_degil" || status === "kismen";
   const effL = status === "kismen" ? (Math.max(1, likelihood - 1) as Scale) : likelihood;
   const score = effL * severity;
   const risk = riskLevel(score);
 
+  const assessment = data.assessment;
+
   async function saveAndNext() {
-    if (!data || !item || !status) return;
+    if (!data || !assessment || !item || !status || !m) return;
     const answer: Answer = {
       itemId: item.id,
       status,
       ...(needsRisk ? { likelihood, severity } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
       answeredAt: new Date().toISOString(),
-      answeredBy: data.assessment.assessorId,
+      answeredBy: m.uid,
     };
     // Önce ekranda güncelle, sonra kaydet: sahada bekletmeyiz.
-    setData({ ...data, assessment: { ...data.assessment, answers: { ...data.assessment.answers, [item.id]: answer } } });
-    await getRepo().saveAnswer(data.assessment, answer);
+    setData({ ...data, assessment: { ...assessment, answers: { ...assessment.answers, [item.id]: answer } } });
+    await getRepo().saveAnswer(assessment, answer);
     if (index !== null && index < items.length - 1) setIndex(index + 1);
   }
 
@@ -109,7 +138,21 @@ export default function SahaPage() {
     <main className={styles.screen}>
       <header className={styles.head}>
         <div className={styles.topline}>
-          <span className="label">{data.site.name} · Saha taraması</span>
+          {data.sites.length > 1 ? (
+            <select
+              className={`label ${styles.sitePick}`}
+              value={data.site.id}
+              aria-label="Kampüs"
+              onChange={(e) => {
+                setIndex(null);
+                setSelected(e.target.value);
+              }}
+            >
+              {data.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          ) : (
+            <span className="label">{data.site.name} · Saha taraması</span>
+          )}
           <Link href="/panel" className="label">Panel →</Link>
         </div>
         <div className={styles.areaLine}>

@@ -5,70 +5,100 @@ rules_version = '2';
 // Bir kurumun kullanıcısı başka kurumun hiçbir verisini göremez.
 //
 // Roller: org_admin, site_admin, assessor, staff, guardian.
+// Kurucu (orgs.ownerUid): kurum yöneticisidir; kendi kurumunda saha taraması da yapabilir.
 // platform_admin: Firebase Auth özel alanı (custom claim) ile verilir, belgeyle değil.
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
     function platformAdmin() { return signedIn() && request.auth.token.platform_admin == true; }
 
-    function member(orgId) {
-      return get(/databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid)).data;
-    }
-    function isMember(orgId) {
-      return signedIn() && exists(/databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid));
-    }
-    function hasRole(orgId, roles) {
-      return isMember(orgId) && member(orgId).role in roles;
-    }
-    // Kampüs müdürü ve değerlendirici yalnızca kendi kampüslerini görür; kurum yöneticisi hepsini.
+    function orgDoc(orgId) { return get(/databases/$(database)/documents/orgs/$(orgId)); }
+    function memberPath(orgId) { return /databases/$(database)/documents/orgs/$(orgId)/members/$(uid()); }
+    function isMember(orgId) { return signedIn() && exists(memberPath(orgId)); }
+    function member(orgId) { return get(memberPath(orgId)).data; }
+    function hasRole(orgId, roles) { return isMember(orgId) && member(orgId).role in roles; }
+    function isOwner(orgId) { return signedIn() && orgDoc(orgId).data.ownerUid == uid(); }
+    function admin(orgId) { return platformAdmin() || hasRole(orgId, ['org_admin']); }
+
+    // Kurum yöneticisi tüm kampüsleri görür; diğerleri yalnızca atandıkları kampüsleri.
     function canSeeSite(orgId, siteId) {
-      return hasRole(orgId, ['org_admin'])
+      return admin(orgId)
         || (hasRole(orgId, ['site_admin', 'assessor', 'staff']) && siteId in member(orgId).siteIds);
+    }
+    function canAssess(orgId, siteId) {
+      return platformAdmin() || isOwner(orgId) || (hasRole(orgId, ['assessor']) && canSeeSite(orgId, siteId));
+    }
+    function canManageSite(orgId, siteId) {
+      return admin(orgId) || (hasRole(orgId, ['site_admin']) && canSeeSite(orgId, siteId));
+    }
+
+    // Kullanıcının hangi kuruma ait olduğu. Yalnızca kendisi okur ve yazar.
+    // Buraya yanlış kurum yazmak yetki kazandırmaz: yetki üyelik belgesinden gelir.
+    match /users/{userId} {
+      allow read: if signedIn() && uid() == userId;
+      allow create, update: if signedIn() && uid() == userId
+                            && request.resource.data.keys().hasOnly(['orgId', 'email', 'name']);
     }
 
     match /orgs/{orgId} {
       allow read: if platformAdmin() || isMember(orgId);
-      allow write: if platformAdmin();
+      // Herkes kendi kurumunu kurabilir; kurucu kendisi olmalı.
+      allow create: if signedIn()
+                    && request.resource.data.ownerUid == uid()
+                    && request.resource.data.keys().hasOnly(['name', 'segment', 'ownerUid', 'createdAt'])
+                    && request.resource.data.segment in ['okul', 'kurum', 'kobi', 'ev'];
+      // Kurucu değiştirilemez.
+      allow update: if admin(orgId) && request.resource.data.ownerUid == resource.data.ownerUid;
+      allow delete: if platformAdmin();
 
-      match /members/{uid} {
-        allow read: if platformAdmin() || hasRole(orgId, ['org_admin']) || (signedIn() && request.auth.uid == uid);
-        allow write: if platformAdmin() || hasRole(orgId, ['org_admin']);
+      match /members/{memberId} {
+        allow read: if platformAdmin() || admin(orgId) || (signedIn() && uid() == memberId);
+        // Kurucu, kurumu kurarken kendini yönetici olarak ekler (aynı toplu yazımda).
+        allow create: if signedIn() && memberId == uid()
+                      && getAfter(/databases/$(database)/documents/orgs/$(orgId)).data.ownerUid == uid()
+                      && request.resource.data.role == 'org_admin';
+        // Diğer üyeleri yönetici ekler; kimse kendi rolünü yükseltemez.
+        allow create, update, delete: if admin(orgId) && memberId != uid();
       }
 
       match /sites/{siteId} {
         allow read: if platformAdmin() || canSeeSite(orgId, siteId);
-        allow write: if platformAdmin() || hasRole(orgId, ['org_admin']);
+        allow write: if admin(orgId);
 
         match /meta/{docId} {
           allow read: if platformAdmin() || canSeeSite(orgId, siteId);
-          allow write: if platformAdmin() || hasRole(orgId, ['org_admin', 'site_admin']);
+          allow write: if canManageSite(orgId, siteId);
         }
 
         // Bulgu takibi: müdür ve kurum yöneticisi atar ve kapatır; çalışan yalnızca "devam" diyebilir.
         // Kapanış kanıt notu olmadan yazılamaz.
         match /findings/{itemId} {
           allow read: if platformAdmin() || canSeeSite(orgId, siteId);
-          allow write: if (platformAdmin() || (hasRole(orgId, ['org_admin', 'site_admin']) && canSeeSite(orgId, siteId))
+          allow write: if (canManageSite(orgId, siteId)
                            || (hasRole(orgId, ['staff']) && canSeeSite(orgId, siteId) && request.resource.data.state == 'devam'))
                         && request.resource.data.state in ['acik', 'devam', 'kapandi']
                         && (request.resource.data.state != 'kapandi'
-                            || (request.resource.data.evidenceNote is string && request.resource.data.evidenceNote.size() >= 10));
+                            || (request.resource.data.evidenceNote is string && request.resource.data.evidenceNote.size() >= 10))
+                        && (!('evidencePhoto' in request.resource.data) || request.resource.data.evidencePhoto.size() < 400000);
         }
 
         match /assessments/{aid} {
           allow read: if platformAdmin() || canSeeSite(orgId, siteId);
-          allow create: if platformAdmin() || (hasRole(orgId, ['assessor']) && canSeeSite(orgId, siteId));
+          allow create: if canAssess(orgId, siteId)
+                        && request.resource.data.siteId == siteId
+                        && request.resource.data.orgId == orgId;
           // Tamamlanmış değerlendirme değiştirilemez: rapor kanıttır.
-          allow update: if (platformAdmin() || hasRole(orgId, ['assessor']))
-                        && !('completedAt' in resource.data);
+          allow update: if canAssess(orgId, siteId) && !('completedAt' in resource.data);
 
           match /answers/{itemId} {
             allow read: if platformAdmin() || canSeeSite(orgId, siteId);
-            allow write: if (platformAdmin() || (hasRole(orgId, ['assessor']) && canSeeSite(orgId, siteId)))
+            allow write: if canAssess(orgId, siteId)
                          && !('completedAt' in get(/databases/$(database)/documents/orgs/$(orgId)/sites/$(siteId)/assessments/$(aid)).data)
-                         && request.resource.data.answeredBy == request.auth.uid
+                         && request.resource.data.answeredBy == uid()
+                         && request.resource.data.itemId == itemId
                          && request.resource.data.status in ['uygun', 'kismen', 'uygun_degil', 'kapsam_disi'];
           }
         }

@@ -1,12 +1,17 @@
 import Link from "next/link";
 import { AREAS, CHECKLIST, CHECKLIST_VERSION } from "@/core/checklist";
+import { firebaseConfigured } from "@/data/firebase-repo";
 
 export default function Home() {
   return (
     <main style={{ maxWidth: 1080, margin: "0 auto", padding: "32px 24px 80px", display: "flex", flexDirection: "column", gap: 56 }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
         <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
-        <span className="label">Sürüm {CHECKLIST_VERSION} · demo</span>
+        {firebaseConfigured() ? (
+          <Link href="/giris" className="btn btn-ink" style={{ display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Giriş yap</Link>
+        ) : (
+          <span className="label">Sürüm {CHECKLIST_VERSION} · demo</span>
+        )}
       </header>
 
       <h1 style={{ fontSize: "clamp(48px, 9vw, 92px)", lineHeight: 0.95 }}>

@@ -5,6 +5,7 @@ import { CERT_LABEL, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import type { RiskLevel } from "@/core/types";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
+import { useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, fmtDateLong, useOrgData } from "@/components/useOrgData";
 import styles from "./rapor.module.css";
@@ -13,7 +14,8 @@ const LEVELS: RiskLevel[] = ["kritik", "yuksek", "orta", "dusuk"];
 const STATE = { acik: "Açık", devam: "Devam", kapandi: "Kapandı" } as const;
 
 export default function RaporPage() {
-  const { org, rows, error, reload } = useOrgData();
+  const { membership } = useAuth();
+  const { org, rows, error, reload } = useOrgData(membership?.orgId);
   const [selected, setSelected] = useSelectedSite();
 
   return (

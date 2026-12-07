@@ -1,0 +1,129 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from "firebase/auth";
+import { firebase } from "@/data/firebase-repo";
+import { useAuth } from "@/components/AuthProvider";
+import styles from "../auth.module.css";
+
+const ERR: Record<string, string> = {
+  "auth/invalid-credential": "E-posta ya da şifre hatalı.",
+  "auth/invalid-email": "E-posta adresi geçersiz.",
+  "auth/user-not-found": "Bu e-postayla kayıtlı kullanıcı yok.",
+  "auth/wrong-password": "Şifre hatalı.",
+  "auth/email-already-in-use": "Bu e-postayla zaten hesap var. Giriş yapmayı dene.",
+  "auth/weak-password": "Şifre en az 6 karakter olmalı.",
+  "auth/too-many-requests": "Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar dene.",
+  "auth/network-request-failed": "İnternet bağlantısı yok.",
+  "auth/operation-not-allowed": "E-posta ile giriş Firebase'de henüz açılmamış.",
+};
+
+function message(e: unknown) {
+  const code = (e as { code?: string })?.code ?? "";
+  return ERR[code] ?? "Bir sorun oldu. Tekrar dene.";
+}
+
+export default function GirisPage() {
+  const { status, demo } = useAuth();
+  const router = useRouter();
+  const [mode, setMode] = useState<"giris" | "kayit">("giris");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (status === "ready") router.replace("/panel");
+    if (status === "noOrg") router.replace("/kurulum");
+  }, [status, router]);
+
+  if (demo)
+    return (
+      <main className={styles.screen}>
+        <p>Demo modundasın; giriş gerekmiyor.</p>
+        <Link href="/panel">Panele git →</Link>
+      </main>
+    );
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr(null);
+    setInfo(null);
+    try {
+      const { auth } = firebase();
+      if (mode === "kayit") {
+        if (name.trim().length < 2) throw { code: "x", msg: "Adını yaz." };
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        await updateProfile(cred.user, { displayName: name.trim() });
+      } else {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      }
+    } catch (x) {
+      setErr((x as { msg?: string }).msg ?? message(x));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reset() {
+    setErr(null);
+    if (!email.trim()) return setErr("Önce e-posta adresini yaz.");
+    try {
+      await sendPasswordResetEmail(firebase().auth, email.trim());
+      setInfo("Şifre yenileme bağlantısı e-postana gönderildi.");
+    } catch (x) {
+      setErr(message(x));
+    }
+  }
+
+  return (
+    <main className={styles.screen}>
+      <Link href="/" className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></Link>
+      <h1>{mode === "giris" ? "Giriş yap" : "Hesap oluştur"}</h1>
+      <form onSubmit={submit} className={styles.form}>
+        {mode === "kayit" && (
+          <label>
+            <span className="label">Ad soyad</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required />
+          </label>
+        )}
+        <label>
+          <span className="label">E-posta</span>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+        </label>
+        <label>
+          <span className="label">Şifre</span>
+          <input
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete={mode === "giris" ? "current-password" : "new-password"}
+            minLength={6}
+            required
+          />
+        </label>
+        {err && <p className="signal" role="alert">{err}</p>}
+        {info && <p role="status">{info}</p>}
+        <button type="submit" className="btn btn-ink" disabled={busy}>
+          {busy ? "Bekle…" : mode === "giris" ? "Giriş yap" : "Hesabı oluştur"}
+        </button>
+      </form>
+      <div className={styles.links}>
+        <button type="button" onClick={() => setMode(mode === "giris" ? "kayit" : "giris")}>
+          {mode === "giris" ? "Hesabın yok mu? Oluştur" : "Hesabın var mı? Giriş yap"}
+        </button>
+        {mode === "giris" && <button type="button" onClick={reset}>Şifremi unuttum</button>}
+      </div>
+    </main>
+  );
+}

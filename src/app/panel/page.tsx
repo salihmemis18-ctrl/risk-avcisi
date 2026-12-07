@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { AREA_BY_ID } from "@/core/checklist";
-import { can } from "@/core/permissions";
 import { CERT_LABEL, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
+import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./panel.module.css";
@@ -13,7 +13,8 @@ import styles from "./panel.module.css";
 const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", kapandi: "Kapandı" } as const;
 
 export default function PanelPage() {
-  const { org, rows, error, reload } = useOrgData();
+  const { membership } = useAuth();
+  const { org, rows, error, reload } = useOrgData(membership?.orgId);
   const [selected, setSelected] = useSelectedSite();
 
   async function resetDemo() {
@@ -23,7 +24,7 @@ export default function PanelPage() {
 
   return (
     <Shell active="panel" onReset={resetDemo}>
-      {(role) => {
+      {(m) => {
         if (error) return <p>{error}</p>;
         const row = rows.find((r) => r.site.id === selected) ?? rows[0];
         if (!org || !row) return <p className="muted">Yükleniyor…</p>;
@@ -104,7 +105,7 @@ export default function PanelPage() {
                 <div className={styles.evidence}>
                   <div className="row"><span>Son tatbikat</span><span className="m">{fmtDate(row.evidence.lastDrillAt)}</span></div>
                   <div className="row"><span>Nabız testi</span><span className="m">{fmtDate(row.evidence.nabizTestedAt)}</span></div>
-                  {can(role, "evidence.record") && (
+                  {allowed(m, "evidence.record") && (
                     <div className={styles.evBtns}>
                       <button type="button" className="btn" onClick={() => mark("lastDrillAt")}>Tatbikat kaydet</button>
                       <button type="button" className="btn" onClick={() => mark("nabizTestedAt")}>Nabız testi yapıldı</button>

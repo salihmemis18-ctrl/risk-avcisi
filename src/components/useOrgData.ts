@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { summarize } from "@/core/scoring";
 import type { Assessment, FindingRecord, Org, Site, SiteEvidence } from "@/core/types";
-import { DEMO_REF, getRepo } from "@/data";
+import { getRepo } from "@/data";
 
 export interface SiteRow {
   site: Site;
@@ -14,12 +14,13 @@ export interface SiteRow {
 }
 
 /** Kurumun tüm kampüsleri, özetleriyle birlikte. */
-export function useOrgData(orgId: string = DEMO_REF.orgId) {
+export function useOrgData(orgId: string | null | undefined) {
   const [org, setOrg] = useState<Org | null>(null);
   const [rows, setRows] = useState<SiteRow[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!orgId) return;
     try {
       const repo = getRepo();
       const [o, sites] = await Promise.all([repo.getOrg(orgId), repo.listSites(orgId)]);

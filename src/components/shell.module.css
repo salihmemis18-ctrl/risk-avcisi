@@ -23,3 +23,5 @@
   .layout { display: block; }
   .wrap { padding: 0; max-width: none; }
 }
+.user { display: flex; flex-direction: column; gap: 4px; }
+.email { font-size: 14px; overflow-wrap: anywhere; }

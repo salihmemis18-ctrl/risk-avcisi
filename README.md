@@ -49,18 +49,21 @@ firestore.rules  Çok kiracılı güvenlik kuralları
 - **Açık kritik bulgu varken hiçbir belge verilmez.**
 - Tamamlanmış değerlendirme değiştirilemez (firestore.rules).
 
-## Firebase'e geçiş
+## Firebase (v0.3)
 
-1. Firebase'de proje aç, Firestore ve Authentication'ı (e-posta + telefon) etkinleştir.
-2. `.env.example` dosyasını `.env.local` olarak kopyala, değerleri doldur.
-3. `firestore.rules` dosyasını Firebase konsoluna yükle.
-4. Vercel'de aynı değişkenleri ortam değişkeni olarak gir.
+Firebase projesi: `risk-avcisi`. Vercel ortam değişkenleri tanımlı.
+
+Konsolda bir kez yapılacaklar:
+1. Authentication → Sign-in method → E-posta/Şifre: aç.
+2. Firestore Database → veritabanı oluştur (konum: eur3 / Europe).
+3. Firestore → Rules: `firestore.rules` dosyasının içeriğini yapıştır, yayınla.
+
+Akış: `/giris` (hesap aç / giriş) → `/kurulum` (kurum + ilk kampüs ya da örnek veri) → `/panel`.
+Kurumu kuran kişi kurum yöneticisidir ve kendi kurumunda saha taraması da yapabilir.
 
 ## Sıradaki adımlar
 
-- Giriş ve roller (Firebase Auth, kurum üyeliği)
-- Fotoğraf yükleme (Storage) ve kanıtla bulgu kapatma
-- Eylem takibi ekranı
-- PDF rapor
+- Kullanıcı davet etme (müdür, değerlendirici, öğretmen) ve kampüs atama
+- Fotoğrafları Storage'a taşıma
 - Nabız: deprem anı yoklaması, SMS yedeği
 - Veli bildirimi

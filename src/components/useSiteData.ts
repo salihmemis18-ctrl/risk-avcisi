@@ -2,36 +2,36 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Assessment, Site, SiteEvidence } from "@/core/types";
-import { getRepo, type SiteRef } from "@/data";
+import { getRepo } from "@/data";
 
 export interface SiteData {
   site: Site;
-  assessment: Assessment;
+  sites: Site[];
+  /** Kampüste henüz tarama açılmadıysa null. */
+  assessment: Assessment | null;
   evidence: SiteEvidence;
 }
 
-/** Bir kampüsün verisini yükler; reload() ile tazelenir. */
-export function useSiteData(ref: SiteRef | null) {
+/** Kampüs verisi. İstenen kampüs yoksa kurumun ilk kampüsü açılır. */
+export function useSiteData(orgId: string | null | undefined, siteId: string) {
   const [data, setData] = useState<SiteData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
-    if (!ref) return;
+    if (!orgId) return;
     try {
       const repo = getRepo();
-      const [site, assessment, evidence] = await Promise.all([
-        repo.getSite(ref),
-        repo.latestAssessment(ref),
-        repo.getEvidence(ref),
-      ]);
-      if (!site || !assessment) throw new Error("Kampüs ya da değerlendirme bulunamadı.");
-      setData({ site, assessment, evidence });
+      const sites = await repo.listSites(orgId);
+      const site = sites.find((s) => s.id === siteId) ?? sites[0];
+      if (!site) throw new Error("Bu kurumda henüz kampüs yok.");
+      const ref = { orgId, siteId: site.id };
+      const [assessment, evidence] = await Promise.all([repo.latestAssessment(ref), repo.getEvidence(ref)]);
+      setData({ site, sites, assessment, evidence });
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Veri yüklenemedi.");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ref?.orgId, ref?.siteId]);
+  }, [orgId, siteId]);
 
   useEffect(() => {
     void reload();

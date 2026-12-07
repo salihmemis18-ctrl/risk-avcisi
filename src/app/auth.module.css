@@ -1,0 +1,11 @@
+.screen { max-width: 420px; margin: 0 auto; padding: 48px 20px; display: flex; flex-direction: column; gap: 24px; min-height: 100dvh; }
+.screen h1 { font-size: 36px; }
+.form { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--ink); padding-top: 18px; }
+.form label { display: flex; flex-direction: column; gap: 4px; }
+.form input:not([type="checkbox"]), .form select { min-height: 48px; border: 1px solid var(--rule-2); background: transparent; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink); }
+.form p { margin: 0; }
+.check { flex-direction: row !important; align-items: flex-start; gap: 10px !important; }
+.check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); }
+.hint { font-size: 13px; color: var(--muted); }
+.links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.links button { background: none; border: none; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; color: var(--muted-2); }

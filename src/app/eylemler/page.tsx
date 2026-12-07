@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { AREA_BY_ID } from "@/core/checklist";
-import { can } from "@/core/permissions";
 import { closeRecord, isOverdue, LEVEL_LABEL } from "@/core/scoring";
-import type { Finding, Role } from "@/core/types";
+import type { Finding } from "@/core/types";
+import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
 import { shrinkPhoto } from "@/components/photo";
 import { DEMO_USER, useSelectedSite } from "@/components/session";
+import { allowed, useAuth } from "@/components/AuthProvider";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./eylemler.module.css";
 
@@ -21,7 +22,8 @@ const FILTERS: { id: Filter; label: string }[] = [
 ];
 
 export default function EylemlerPage() {
-  const { org, rows, error, reload } = useOrgData();
+  const { membership, demo } = useAuth();
+  const { org, rows, error, reload } = useOrgData(membership?.orgId);
   const [selected, setSelected] = useSelectedSite();
   const [filter, setFilter] = useState<Filter>("acik");
 
@@ -32,7 +34,7 @@ export default function EylemlerPage() {
 
   return (
     <Shell active="eylemler" onReset={resetDemo}>
-      {(role) => {
+      {(m) => {
         if (error) return <p>{error}</p>;
         const row = rows.find((r) => r.site.id === selected) ?? rows[0];
         if (!org || !row) return <p className="muted">Yükleniyor…</p>;
@@ -72,7 +74,7 @@ export default function EylemlerPage() {
 
             <ol className={styles.list}>
               {list.map((f) => (
-                <FindingRow key={f.id} f={f} role={role} onSave={async (rec) => { await getRepo().setFindingRecord(ref, f.itemId, rec); await reload(); }} />
+                <FindingRow key={f.id} f={f} m={m} by={demo ? DEMO_USER[m.role] : m.name} onSave={async (rec) => { await getRepo().setFindingRecord(ref, f.itemId, rec); await reload(); }} />
               ))}
             </ol>
             {list.length === 0 && <p className="muted">Bu filtrede bulgu yok.</p>}
@@ -83,7 +85,7 @@ export default function EylemlerPage() {
   );
 }
 
-function FindingRow({ f, role, onSave }: { f: Finding; role: Role; onSave: (rec: NonNullable<Finding["record"]>) => Promise<void> }) {
+function FindingRow({ f, m, by, onSave }: { f: Finding; m: Membership; by: string; onSave: (rec: NonNullable<Finding["record"]>) => Promise<void> }) {
   const [mode, setMode] = useState<"none" | "assign" | "close">("none");
   const [owner, setOwner] = useState(f.owner ?? "");
   const [note, setNote] = useState("");
@@ -133,12 +135,12 @@ function FindingRow({ f, role, onSave }: { f: Finding; role: Role; onSave: (rec:
 
       {f.state !== "kapandi" && (
         <div className={styles.actions}>
-          {can(role, "finding.assign") && <button type="button" className="btn" onClick={() => setMode(mode === "assign" ? "none" : "assign")}>Sorumlu ata</button>}
-          {can(role, "finding.start") && f.state === "acik" && (
+          {allowed(m, "finding.assign") && <button type="button" className="btn" onClick={() => setMode(mode === "assign" ? "none" : "assign")}>Sorumlu ata</button>}
+          {allowed(m, "finding.start") && f.state === "acik" && (
             <button type="button" className="btn" disabled={busy} onClick={() => run(() => onSave({ ...rec, state: "devam", startedAt: new Date().toISOString() }))}>Başladık</button>
           )}
-          {can(role, "finding.close") && <button type="button" className="btn btn-ink" onClick={() => setMode(mode === "close" ? "none" : "close")}>Kanıtla kapat</button>}
-          {!can(role, "finding.start") && !can(role, "finding.close") && <span className="muted">Bu rolde yalnızca görüntüleme var.</span>}
+          {allowed(m, "finding.close") && <button type="button" className="btn btn-ink" onClick={() => setMode(mode === "close" ? "none" : "close")}>Kanıtla kapat</button>}
+          {!allowed(m, "finding.start") && !allowed(m, "finding.close") && <span className="muted">Bu rolde yalnızca görüntüleme var.</span>}
         </div>
       )}
 
@@ -157,7 +159,7 @@ function FindingRow({ f, role, onSave }: { f: Finding; role: Role; onSave: (rec:
           className={styles.form}
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => onSave(closeRecord(rec, DEMO_USER[role], note, photo)));
+            void run(() => onSave(closeRecord(rec, by, note, photo)));
           }}
         >
           <label className={styles.wide}>
