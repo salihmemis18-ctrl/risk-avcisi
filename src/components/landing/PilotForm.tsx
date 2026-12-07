@@ -73,7 +73,7 @@ export default function PilotForm() {
       <label><span>Not (isteğe bağlı)</span><textarea name="not" rows={3} placeholder="Kampüs sayısı, öğrenci sayısı, aklınızdaki soru…" /></label>
       <label className={s.check}>
         <input type="checkbox" name="kvkk" />
-        <span>Bilgilerimin yalnızca pilot başvurusu için iletişim amacıyla işlenmesini kabul ediyorum.</span>
+        <span>Bilgilerimin yalnızca pilot başvurusu için iletişim amacıyla işlenmesini kabul ediyorum. <a href="/gizlilik" target="_blank" rel="noreferrer">Aydınlatma metni</a></span>
       </label>
       {err && <p className={s.err} role="alert">{err}</p>}
       <button type="submit" disabled={state === "sending"}>{state === "sending" ? "Gönderiliyor…" : "Başvuruyu gönder"}</button>

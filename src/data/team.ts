@@ -1,0 +1,132 @@
+// Ekip: davet, üyelik, rol ve kampüs atama.
+//
+// Firestore:
+//   invites/{email}                 { orgId, orgName, role, siteIds, classes, invitedBy, invitedByName, createdAt }
+//   orgs/{orgId}/members/{uid}      { role, siteIds, classes, name, email }
+// Davet e-postaya bağlıdır. Davetli kişi o e-postayla hesap açıp e-postasını doğrulayınca kuruma katılır.
+
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from "firebase/firestore";
+import type { Role } from "@/core/types";
+import { firebase } from "./firebase-repo";
+
+export interface Member {
+  uid: string;
+  role: Role;
+  siteIds: string[];
+  classes: string[];
+  name: string;
+  email: string;
+}
+
+export interface Invite {
+  email: string;
+  orgId: string;
+  orgName: string;
+  role: Role;
+  siteIds: string[];
+  classes: string[];
+  invitedBy: string;
+  invitedByName: string;
+  createdAt: string;
+}
+
+export const normEmail = (e: string) => e.trim().toLocaleLowerCase("en-US");
+
+export async function listMembers(orgId: string): Promise<Member[]> {
+  const { db } = firebase();
+  const s = await getDocs(collection(db, "orgs", orgId, "members"));
+  return s.docs
+    .map((d) => {
+      const x = d.data() as Partial<Member>;
+      return { ...x, siteIds: x.siteIds ?? [], classes: x.classes ?? [], uid: d.id } as Member;
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+}
+
+export async function listInvites(orgId: string): Promise<Invite[]> {
+  const { db } = firebase();
+  const s = await getDocs(query(collection(db, "invites"), where("orgId", "==", orgId)));
+  return s.docs.map((d) => ({ ...(d.data() as Omit<Invite, "email">), email: d.id }));
+}
+
+export async function createInvite(inv: Omit<Invite, "createdAt">): Promise<void> {
+  const { db } = firebase();
+  const email = normEmail(inv.email);
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("E-posta adresi geçersiz.");
+  const existing = await getDoc(doc(db, "invites", email)).catch(() => null);
+  if (existing?.exists() && existing.data().orgId !== inv.orgId)
+    throw new Error("Bu e-postaya başka bir kurumdan bekleyen davet var.");
+  const { email: _e, ...rest } = inv;
+  await setDoc(doc(db, "invites", email), { ...rest, createdAt: new Date().toISOString() });
+}
+
+export async function cancelInvite(email: string): Promise<void> {
+  await deleteDoc(doc(firebase().db, "invites", normEmail(email)));
+}
+
+/** Oturumdaki kullanıcıya bekleyen davet var mı? */
+export async function myInvite(email: string): Promise<Invite | null> {
+  const s = await getDoc(doc(firebase().db, "invites", normEmail(email)));
+  return s.exists() ? ({ ...(s.data() as Omit<Invite, "email">), email: s.id }) : null;
+}
+
+/** Daveti kabul et: üyelik + kullanıcı belgesi yazılır, davet silinir (tek toplu yazım). */
+export async function acceptInvite(inv: Invite, uid: string, name: string, email: string): Promise<void> {
+  const { db } = firebase();
+  const batch = writeBatch(db);
+  batch.set(doc(db, "orgs", inv.orgId, "members", uid), {
+    role: inv.role,
+    siteIds: inv.siteIds,
+    classes: inv.classes,
+    name,
+    email: normEmail(email),
+  });
+  batch.set(doc(db, "users", uid), { orgId: inv.orgId, email: normEmail(email), name });
+  batch.delete(doc(db, "invites", normEmail(email)));
+  await batch.commit();
+}
+
+export async function updateMember(orgId: string, uid: string, patch: Partial<Pick<Member, "role" | "siteIds" | "classes">>) {
+  await updateDoc(doc(firebase().db, "orgs", orgId, "members", uid), patch);
+}
+
+export async function removeMember(orgId: string, uid: string) {
+  await deleteDoc(doc(firebase().db, "orgs", orgId, "members", uid));
+}
+
+/** Kullanıcının kendi adını değiştirmesi. */
+export async function renameSelf(orgId: string, uid: string, name: string) {
+  const { db } = firebase();
+  const batch = writeBatch(db);
+  batch.update(doc(db, "orgs", orgId, "members", uid), { name });
+  batch.update(doc(db, "users", uid), { name });
+  await batch.commit();
+}
+
+/** Hesap silme öncesi: kullanıcının kurum kaydını kaldırır. Kurucu için çağrılmaz. */
+export async function leaveOrg(orgId: string, uid: string) {
+  const { db } = firebase();
+  const batch = writeBatch(db);
+  batch.delete(doc(db, "orgs", orgId, "members", uid));
+  batch.delete(doc(db, "users", uid));
+  await batch.commit();
+}
+
+export async function renameOrg(orgId: string, name: string) {
+  await updateDoc(doc(firebase().db, "orgs", orgId), { name });
+}
+
+export async function renameSite(orgId: string, siteId: string, name: string) {
+  await updateDoc(doc(firebase().db, "orgs", orgId, "sites", siteId), { name });
+}

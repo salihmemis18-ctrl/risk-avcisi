@@ -1,0 +1,47 @@
+/* Uygulama içi ortak sayfa parçaları */
+.head { display: flex; flex-direction: column; gap: 6px; }
+.head h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.05; text-wrap: balance; }
+.head p { margin: 4px 0 0; color: var(--muted); max-width: 62ch; }
+.headRow { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+
+.h2 { font-size: 20px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+.count { font-family: var(--f-mono); font-size: 13px; color: var(--muted); font-weight: 500; }
+
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.item { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.item:first-child { border-top: none; }
+.itemMain { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.itemMain b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.itemMain span { font-size: 13.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+.itemSide { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.avatar { width: 38px; height: 38px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--paper-3); border: 1px solid var(--rule-2); font-weight: 700; }
+
+.form { display: flex; flex-direction: column; gap: 14px; }
+.formRow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.checks { display: flex; flex-wrap: wrap; gap: 8px; }
+.checks label { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--rule-2); border-radius: 999px; cursor: pointer; font-size: 14px; }
+.checks input { accent-color: var(--signal); width: 16px; height: 16px; }
+.checks label:has(input:checked) { border-color: var(--signal); background: rgba(226, 84, 28, 0.1); }
+.err { color: var(--signal-text); margin: 0; font-size: 14px; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.empty { text-align: center; padding: 36px 20px; color: var(--muted); border: 1px dashed var(--rule-2); border-radius: var(--radius); }
+.empty b { display: block; color: var(--ink); font-size: 17px; margin-bottom: 4px; }
+
+.menu { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; }
+.menu li + li { border-top: 1px solid var(--rule); }
+.menu a, .menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; background: none; border: none; text-decoration: none; text-align: left; color: var(--ink); }
+.menu a:hover, .menu button:hover { background: var(--paper-2); color: var(--ink); }
+.menu .chev { margin-left: auto; color: var(--muted); }
+
+.danger { border-color: rgba(255, 90, 60, 0.35) !important; }
+
+@media (max-width: 800px) {
+  .grid2, .grid3, .formRow { grid-template-columns: minmax(0, 1fr); }
+  .item { flex-wrap: wrap; }
+  .itemSide { width: 100%; justify-content: flex-start; padding-left: 52px; }
+}

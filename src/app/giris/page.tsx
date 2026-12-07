@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   updateProfile,
@@ -31,7 +32,7 @@ function message(e: unknown) {
 }
 
 export default function GirisPage() {
-  const { status, demo, error, refresh, signOut } = useAuth();
+  const { status, demo, error, refresh, signOut, invite, email: myEmail } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<"giris" | "kayit">("giris");
   const [name, setName] = useState("");
@@ -65,6 +66,9 @@ export default function GirisPage() {
         if (name.trim().length < 2) throw { code: "x", msg: "Adını yaz." };
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         await updateProfile(cred.user, { displayName: name.trim() });
+        // Davetle gelen kişi ekibe katılmak için e-postasını doğrulamalı.
+        await sendEmailVerification(cred.user).catch(() => undefined);
+        await refresh();
       } else {
         await signInWithEmailAndPassword(auth, email.trim(), password);
       }
@@ -91,6 +95,37 @@ export default function GirisPage() {
       <main className={styles.screen}>
         <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
         <p className="muted">Hesabın kontrol ediliyor…</p>
+      </main>
+    );
+
+  if (status === "verify" && invite)
+    return (
+      <main className={styles.screen}>
+        <span className="wordmark" style={{ fontSize: 26 }}>risk avcısı<span>.</span></span>
+        <span className="eyebrow">Davetin var</span>
+        <h1>{invite.orgName} seni bekliyor.</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          {invite.invitedByName} seni ekibe davet etti. Katılmak için <b style={{ color: "var(--ink)" }}>{myEmail}</b> adresine gönderdiğimiz
+          bağlantıya tıklayıp e-postanı doğrula, sonra aşağıdaki düğmeye bas. Gelen kutunda yoksa gereksiz (spam) klasörüne bak.
+        </p>
+        {info && <p role="status">{info}</p>}
+        {err && <p className="signal" role="alert">{err}</p>}
+        <button type="button" className="btn btn-signal" onClick={async () => { setErr(null); await refresh(); if (!firebase().auth.currentUser?.emailVerified) setErr("E-posta henüz doğrulanmamış görünüyor."); }}>
+          Doğruladım, devam et
+        </button>
+        <div className={styles.links}>
+          <button
+            type="button"
+            onClick={async () => {
+              const u = firebase().auth.currentUser;
+              if (!u) return;
+              try { await sendEmailVerification(u); setInfo("Doğrulama e-postası yeniden gönderildi."); } catch { setErr("Çok sık denendi; birkaç dakika sonra tekrar dene."); }
+            }}
+          >
+            E-postayı yeniden gönder
+          </button>
+          <button type="button" onClick={() => void signOut()}>Çıkış yap</button>
+        </div>
       </main>
     );
 
@@ -135,7 +170,7 @@ export default function GirisPage() {
         </label>
         {err && <p className="signal" role="alert">{err}</p>}
         {info && <p role="status">{info}</p>}
-        <button type="submit" className="btn btn-ink" disabled={busy}>
+        <button type="submit" className="btn btn-signal" disabled={busy}>
           {busy ? "Bekle…" : mode === "giris" ? "Giriş yap" : "Hesabı oluştur"}
         </button>
       </form>

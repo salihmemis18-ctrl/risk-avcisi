@@ -7,6 +7,8 @@ import type { Finding } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
+import { EmptyOrg, Redirect } from "@/components/EmptyOrg";
+import { visibleSites } from "@/data/firebase-repo";
 import { shrinkPhoto } from "@/components/photo";
 import { DEMO_USER, useSelectedSite } from "@/components/session";
 import { allowed, useAuth } from "@/components/AuthProvider";
@@ -23,7 +25,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 export default function EylemlerPage() {
   const { membership, demo } = useAuth();
-  const { org, rows, error, reload } = useOrgData(membership?.orgId);
+  const { org, rows, error, loaded, reload } = useOrgData(membership?.orgId, membership ? visibleSites(membership) : undefined);
   const [selected, setSelected] = useSelectedSite();
   const [filter, setFilter] = useState<Filter>("acik");
 
@@ -35,7 +37,9 @@ export default function EylemlerPage() {
   return (
     <Shell active="eylemler" onReset={resetDemo}>
       {(m) => {
-        if (error) return <p>{error}</p>;
+        if (!allowed(m, "finding.view")) return <Redirect to={allowed(m, "guardian.view") ? "/nabiz" : "/profil"} />;
+        if (error) return <p className="signal">{error}</p>;
+        if (loaded && rows.length === 0) return <EmptyOrg m={m} />;
         const row = rows.find((r) => r.site.id === selected) ?? rows[0];
         if (!org || !row) return <p className="muted">Yükleniyor…</p>;
         const all = row.s.findings;

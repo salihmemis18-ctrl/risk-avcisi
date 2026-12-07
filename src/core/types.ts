@@ -60,6 +60,8 @@ export interface Answer {
   severity?: Scale;
   note?: string;
   photoIds?: string[];
+  /** Sahada çekilen fotoğraf (küçültülmüş JPEG, data URL). */
+  photo?: string;
   answeredAt: string; // ISO
   answeredBy: string; // kullanıcı id
 }
@@ -133,4 +135,46 @@ export interface Site {
   name: string;
   district?: string;
   headcount?: number;
+}
+
+
+// ---- Nabız ----------------------------------------------------------------
+
+export type NabizKind = "tatbikat" | "gercek";
+export type NabizStatus = "guvende" | "yardim" | "mahsur";
+
+export interface NabizEvent {
+  id: string;
+  kind: NabizKind;
+  title: string;
+  startedAt: string;
+  startedBy: string;
+  startedByName: string;
+  active: boolean;
+  endedAt?: string;
+  /** Hangi kampüsler. Boşsa tüm kurum. */
+  siteIds: string[];
+}
+
+export interface NabizResponse {
+  uid: string;
+  name: string;
+  role: Role;
+  status: NabizStatus;
+  at: string;
+  note?: string;
+  siteIds: string[];
+}
+
+/** Öğretmenin sınıf yoklaması. Veli bunu görür. */
+export interface ClassReport {
+  id: string; // `${siteId}__${className}`
+  siteId: string;
+  className: string;
+  present: number;
+  total: number;
+  /** Teslim noktası: "Kapı B" gibi. */
+  pickup?: string;
+  teacher: string;
+  at: string;
 }

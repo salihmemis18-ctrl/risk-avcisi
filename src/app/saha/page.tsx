@@ -7,10 +7,12 @@ import { LEVEL_LABEL, riskLevel } from "@/core/scoring";
 import type { Answer, AnswerStatus, Scale } from "@/core/types";
 import { getRepo } from "@/data";
 import { useSiteData } from "@/components/useSiteData";
+import { shrinkPhoto } from "@/components/photo";
 import { useSelectedSite } from "@/components/session";
 import { ROLE_LABEL } from "@/core/permissions";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { useGuard } from "@/components/Shell";
+import { visibleSites } from "@/data/firebase-repo";
 import styles from "./saha.module.css";
 
 const STATUSES: { id: AnswerStatus; label: string }[] = [
@@ -41,7 +43,7 @@ export default function SahaPage() {
   const auth = useAuth();
   const m = useGuard();
   const [selected, setSelected] = useSelectedSite();
-  const { data, error, setData, reload } = useSiteData(m?.orgId, selected);
+  const { data, error, setData, reload } = useSiteData(m?.orgId, selected, m ? visibleSites(m) : undefined);
   const online = useOnline();
   const items = useMemo(() => (data?.assessment ? itemsFor(data.assessment.segment) : []), [data?.assessment?.segment]);
   const [index, setIndex] = useState<number | null>(null);
@@ -64,6 +66,7 @@ export default function SahaPage() {
   const [likelihood, setLikelihood] = useState<Scale>(3);
   const [severity, setSeverity] = useState<Scale>(3);
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<string | undefined>();
 
   // Madde değişince taslağı kayıtlı cevaptan ya da varsayılandan doldur.
   useEffect(() => {
@@ -72,6 +75,7 @@ export default function SahaPage() {
     setLikelihood(saved?.likelihood ?? item.defaultLikelihood);
     setSeverity(saved?.severity ?? item.defaultSeverity);
     setNote(saved?.note ?? "");
+    setPhoto(saved?.photo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
@@ -125,6 +129,7 @@ export default function SahaPage() {
       status,
       ...(needsRisk ? { likelihood, severity } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(photo ? { photo } : {}),
       answeredAt: new Date().toISOString(),
       answeredBy: m.uid,
     };
@@ -180,7 +185,35 @@ export default function SahaPage() {
       <section className={styles.question}>
         <h1>{item.question}</h1>
         <span className="muted" style={{ fontSize: 12 }}>{item.basis}</span>
-        <button type="button" className={styles.photo}>+ Fotoğraf ekle</button>
+        <label className={styles.photo}>
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="Madde fotoğrafı" />
+          ) : (
+            <span>+ Fotoğraf çek ya da seç</span>
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                setPhoto(await shrinkPhoto(f, 800, 0.7));
+              } catch {
+                /* fotoğraf okunamadıysa sessizce geç */
+              }
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {photo && (
+          <button type="button" className="btn btn-sm" onClick={() => setPhoto(undefined)} style={{ alignSelf: "flex-start" }}>
+            Fotoğrafı kaldır
+          </button>
+        )}
       </section>
 
       <div role="group" aria-label="Durum" className={styles.statuses}>

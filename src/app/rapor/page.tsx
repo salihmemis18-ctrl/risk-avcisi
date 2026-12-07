@@ -5,7 +5,9 @@ import { CERT_LABEL, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import type { RiskLevel } from "@/core/types";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
-import { useAuth } from "@/components/AuthProvider";
+import { EmptyOrg, Redirect } from "@/components/EmptyOrg";
+import { visibleSites } from "@/data/firebase-repo";
+import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, fmtDateLong, useOrgData } from "@/components/useOrgData";
 import styles from "./rapor.module.css";
@@ -15,13 +17,15 @@ const STATE = { acik: "Açık", devam: "Devam", kapandi: "Kapandı" } as const;
 
 export default function RaporPage() {
   const { membership } = useAuth();
-  const { org, rows, error, reload } = useOrgData(membership?.orgId);
+  const { org, rows, error, loaded, reload } = useOrgData(membership?.orgId, membership ? visibleSites(membership) : undefined);
   const [selected, setSelected] = useSelectedSite();
 
   return (
     <Shell active="rapor" onReset={async () => { await getRepo().reset?.(); await reload(); }}>
-      {() => {
-        if (error) return <p>{error}</p>;
+      {(m) => {
+        if (!allowed(m, "report.view")) return <Redirect to={allowed(m, "guardian.view") ? "/nabiz" : "/profil"} />;
+        if (error) return <p className="signal">{error}</p>;
+        if (loaded && rows.length === 0) return <EmptyOrg m={m} />;
         const row = rows.find((r) => r.site.id === selected) ?? rows[0];
         if (!org || !row) return <p className="muted">Yükleniyor…</p>;
         const { s, assessment, site } = row;

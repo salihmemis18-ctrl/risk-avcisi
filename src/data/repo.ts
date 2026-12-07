@@ -12,7 +12,8 @@ export interface SiteRef {
 export interface Repo {
   readonly mode: "demo" | "firebase";
   getOrg(orgId: string): Promise<Org | null>;
-  listSites(orgId: string): Promise<Site[]>;
+  /** Kampüsler. `onlyIds` verilirse yalnızca onlar (yönetici olmayanlar yalnızca atandıklarını okuyabilir). */
+  listSites(orgId: string, onlyIds?: string[]): Promise<Site[]>;
   getSite(ref: SiteRef): Promise<Site | null>;
   /** Kampüsün en son değerlendirmesi. */
   latestAssessment(ref: SiteRef): Promise<Assessment | null>;

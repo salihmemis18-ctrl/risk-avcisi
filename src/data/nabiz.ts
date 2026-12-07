@@ -1,0 +1,110 @@
+// Nabız: deprem anı / tatbikat yoklaması. Canlı (onSnapshot) dinlenir.
+//
+// Firestore:
+//   orgs/{orgId}/nabiz/{eventId}                      NabizEvent
+//   orgs/{orgId}/nabiz/{eventId}/responses/{uid}      NabizResponse
+//   orgs/{orgId}/nabiz/{eventId}/classes/{siteId__sınıf}  ClassReport
+
+import {
+  collection,
+  doc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  setDoc,
+  updateDoc,
+  where,
+  type Unsubscribe,
+} from "firebase/firestore";
+import type { ClassReport, NabizEvent, NabizKind, NabizResponse, NabizStatus, Role } from "@/core/types";
+import { firebase } from "./firebase-repo";
+
+const evCol = (orgId: string) => collection(firebase().db, "orgs", orgId, "nabiz");
+
+/** Etkin olayları canlı dinler. */
+export function watchActive(orgId: string, cb: (events: NabizEvent[]) => void, onError?: (e: Error) => void): Unsubscribe {
+  return onSnapshot(
+    query(evCol(orgId), where("active", "==", true)),
+    (s) => cb(s.docs.map((d) => ({ ...(d.data() as Omit<NabizEvent, "id">), id: d.id }))),
+    (e) => onError?.(e),
+  );
+}
+
+/** Son olaylar (geçmiş). */
+export function watchRecent(orgId: string, cb: (events: NabizEvent[]) => void): Unsubscribe {
+  return onSnapshot(query(evCol(orgId), orderBy("startedAt", "desc"), limit(10)), (s) =>
+    cb(s.docs.map((d) => ({ ...(d.data() as Omit<NabizEvent, "id">), id: d.id }))),
+  );
+}
+
+export function watchResponses(orgId: string, eventId: string, cb: (r: NabizResponse[]) => void): Unsubscribe {
+  return onSnapshot(collection(firebase().db, "orgs", orgId, "nabiz", eventId, "responses"), (s) =>
+    cb(s.docs.map((d) => ({ ...(d.data() as Omit<NabizResponse, "uid">), uid: d.id }))),
+  );
+}
+
+/** Yalnızca kendi cevabını izler (veli ve çalışan herkesin listesini okuyamaz). */
+export function watchMine(orgId: string, eventId: string, uid: string, cb: (r: NabizResponse | null) => void): Unsubscribe {
+  return onSnapshot(
+    doc(firebase().db, "orgs", orgId, "nabiz", eventId, "responses", uid),
+    (d) => cb(d.exists() ? ({ ...(d.data() as Omit<NabizResponse, "uid">), uid: d.id }) : null),
+    () => cb(null),
+  );
+}
+
+export function watchClasses(orgId: string, eventId: string, cb: (r: ClassReport[]) => void): Unsubscribe {
+  return onSnapshot(collection(firebase().db, "orgs", orgId, "nabiz", eventId, "classes"), (s) =>
+    cb(s.docs.map((d) => ({ ...(d.data() as Omit<ClassReport, "id">), id: d.id }))),
+  );
+}
+
+export async function startEvent(
+  orgId: string,
+  p: { kind: NabizKind; title: string; siteIds: string[]; uid: string; name: string },
+): Promise<string> {
+  const ref = doc(evCol(orgId));
+  const ev: Omit<NabizEvent, "id"> = {
+    kind: p.kind,
+    title: p.title,
+    siteIds: p.siteIds,
+    startedAt: new Date().toISOString(),
+    startedBy: p.uid,
+    startedByName: p.name,
+    active: true,
+  };
+  await setDoc(ref, ev);
+  return ref.id;
+}
+
+export async function endEvent(orgId: string, eventId: string) {
+  await updateDoc(doc(evCol(orgId), eventId), { active: false, endedAt: new Date().toISOString() });
+}
+
+export async function respond(
+  orgId: string,
+  eventId: string,
+  p: { uid: string; name: string; role: Role; status: NabizStatus; note?: string; siteIds: string[] },
+) {
+  const r: Omit<NabizResponse, "uid"> = {
+    name: p.name,
+    role: p.role,
+    status: p.status,
+    at: new Date().toISOString(),
+    siteIds: p.siteIds,
+    ...(p.note ? { note: p.note.slice(0, 300) } : {}),
+  };
+  // Çevrimdışıyken de sıraya alınır; arayüz beklemez.
+  void setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "responses", p.uid), r);
+}
+
+export async function reportClass(orgId: string, eventId: string, r: Omit<ClassReport, "id" | "at">) {
+  const id = `${r.siteId}__${r.className}`.replace(/[\/\s]+/g, "_");
+  void setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "classes", id), { ...r, at: new Date().toISOString() });
+}
+
+export const STATUS_LABEL: Record<NabizStatus, string> = {
+  guvende: "Güvende",
+  yardim: "Yardım lazım",
+  mahsur: "Mahsur kaldı",
+};

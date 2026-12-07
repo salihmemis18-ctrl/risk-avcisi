@@ -2,32 +2,64 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { DEMO_ROLES, ROLE_LABEL, type Action } from "@/core/permissions";
-import type { Role } from "@/core/types";
+import { roleLabel } from "@/core/terms";
+import type { NabizEvent, Role } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
 import { allowed, useAuth } from "./AuthProvider";
+import Icon, { type IconName } from "./Icon";
 import styles from "./shell.module.css";
 
-type NavKey = "panel" | "saha" | "eylemler" | "rapor";
+export type NavKey = "panel" | "saha" | "eylemler" | "nabiz" | "rapor" | "ekip" | "kurum" | "profil";
 
-const NAV: { key: NavKey; href: string; label: string; need: Action }[] = [
-  { key: "panel", href: "/panel", label: "Genel bakış", need: "panel.view" },
-  { key: "saha", href: "/saha", label: "Saha taraması", need: "saha.answer" },
-  { key: "eylemler", href: "/eylemler", label: "Eylemler", need: "panel.view" },
-  { key: "rapor", href: "/rapor", label: "Rapor", need: "report.view" },
+const NAV: { key: NavKey; href: string; label: string; icon: IconName; need: Action | Action[] }[] = [
+  { key: "panel", href: "/panel", label: "Genel bakış", icon: "home", need: "panel.view" },
+  { key: "saha", href: "/saha", label: "Saha taraması", icon: "scan", need: "saha.answer" },
+  { key: "eylemler", href: "/eylemler", label: "Eylemler", icon: "check", need: "finding.view" },
+  { key: "nabiz", href: "/nabiz", label: "Nabız", icon: "pulse", need: ["nabiz.respond", "guardian.view"] },
+  { key: "rapor", href: "/rapor", label: "Rapor", icon: "doc", need: "report.view" },
+  { key: "ekip", href: "/ekip", label: "Ekip", icon: "team", need: "team.manage" },
+  { key: "kurum", href: "/kurum", label: "Kurum", icon: "building", need: "org.manage" },
 ];
+
+const canAny = (m: Membership | null, need: Action | Action[]) =>
+  (Array.isArray(need) ? need : [need]).some((a) => allowed(m, a));
 
 /** Oturum yoksa girişe, kurumu yoksa kuruluma yönlendirir. */
 export function useGuard(): Membership | null {
   const { status, membership } = useAuth();
   const router = useRouter();
   useEffect(() => {
-    if (status === "signedOut" || status === "error") router.replace("/giris");
+    if (status === "signedOut" || status === "error" || status === "verify") router.replace("/giris");
     if (status === "noOrg") router.replace("/kurulum");
   }, [status, router]);
   return status === "ready" ? membership : null;
+}
+
+/** Kurumdaki etkin Nabız olayları (canlı). Demo'da boş. */
+export function useActiveNabiz(m: Membership | null) {
+  const { demo } = useAuth();
+  const [events, setEvents] = useState<NabizEvent[]>([]);
+  useEffect(() => {
+    if (!m || demo) return;
+    let off: (() => void) | undefined;
+    let cancelled = false;
+    void import("@/data/nabiz").then(({ watchActive }) => {
+      if (cancelled) return;
+      off = watchActive(m.orgId, (evs) =>
+        setEvents(
+          evs.filter((e) => e.siteIds.length === 0 || m.siteIds.length === 0 || e.siteIds.some((s) => m.siteIds.includes(s))),
+        ),
+      );
+    });
+    return () => {
+      cancelled = true;
+      off?.();
+    };
+  }, [m?.orgId, demo]); // eslint-disable-line react-hooks/exhaustive-deps
+  return events;
 }
 
 export default function Shell({
@@ -41,6 +73,11 @@ export default function Shell({
 }) {
   const auth = useAuth();
   const m = useGuard();
+  const live = useActiveNabiz(m);
+  const items = NAV.filter((n) => canAny(m, n.need));
+  // Telefonda alt menü: en fazla 4 sekme + Hesap.
+  const mobile = items.filter((n) => n.key !== "ekip" && n.key !== "kurum").slice(0, 4);
+  const initial = (m?.name || "?").slice(0, 1).toLocaleUpperCase("tr");
 
   return (
     <div className={styles.layout}>
@@ -48,22 +85,27 @@ export default function Shell({
         <Link href="/" className="wordmark" style={{ fontSize: 22 }}>
           risk avcısı<span>.</span>
         </Link>
+        {m && (
+          <div className={styles.org}>
+            <span className={styles.orgName}>{m.orgName || "Kurum"}</span>
+            <span className="label">{roleLabel(m.role, m.segment)}{m.owner ? " · kurucu" : ""}</span>
+          </div>
+        )}
         <nav className={styles.nav} aria-label="Ana menü">
-          {NAV.filter((n) => allowed(m, n.need)).map((n) =>
-            n.key === active ? (
-              <a key={n.key} aria-current="page">{n.label}</a>
-            ) : (
-              <Link key={n.key} href={n.href}>{n.label}</Link>
-            ),
-          )}
-          <span className={styles.soon}>Nabız · yakında</span>
+          {items.map((n) => (
+            <Link key={n.key} href={n.href} aria-current={n.key === active ? "page" : undefined}>
+              <Icon name={n.icon} size={20} />
+              {n.label}
+              {n.key === "nabiz" && live.length > 0 && <span className={styles.liveDot} aria-label="etkin olay" />}
+            </Link>
+          ))}
         </nav>
         <div className={styles.foot}>
           {auth.demo ? (
             <>
               <label className={styles.role}>
                 <span className="label">Rol (demo)</span>
-                <select value={m?.role} onChange={(e) => auth.setDemoRole(e.target.value as Role)}>
+                <select className="input" value={m?.role} onChange={(e) => auth.setDemoRole(e.target.value as Role)}>
                   {DEMO_ROLES.map((r) => (
                     <option key={r} value={r}>{ROLE_LABEL[r]}</option>
                   ))}
@@ -75,16 +117,79 @@ export default function Shell({
             </>
           ) : (
             m && (
-              <div className={styles.user}>
-                <span className="label">{ROLE_LABEL[m.role]}{m.owner ? " · kurucu" : ""}</span>
-                <span className={styles.email}>{m.name}</span>
-                <button type="button" className={styles.textBtn} onClick={() => void auth.signOut()}>Çıkış yap</button>
-              </div>
+              <Link href="/profil" className={`${styles.me} ${active === "profil" ? styles.meOn : ""}`}>
+                <span className={styles.avatar}>{initial}</span>
+                <span className={styles.meText}>
+                  <span>{m.name}</span>
+                  <span className="muted">{m.email}</span>
+                </span>
+              </Link>
             )
           )}
         </div>
       </aside>
-      <main className={styles.wrap}>{m ? children(m) : <p className="muted">Yükleniyor…</p>}</main>
+
+      <div className={styles.main}>
+        <header className={styles.top}>
+          <Link href="/" className="wordmark" style={{ fontSize: 20 }}>risk avcısı<span>.</span></Link>
+          {m && !auth.demo && (
+            <Link href="/profil" className={styles.avatar} aria-label="Hesabım">{initial}</Link>
+          )}
+        </header>
+
+        {live.length > 0 && active !== "nabiz" && (
+          <Link href="/nabiz" className={`${styles.banner} ${live[0].kind === "gercek" ? styles.bannerReal : ""}`}>
+            <span className={styles.pulse} aria-hidden="true" />
+            <span>
+              <b>{live[0].kind === "gercek" ? "Nabız: gerçek olay" : "Nabız: tatbikat"}</b> · {live[0].title}
+            </span>
+            <span className={styles.bannerCta}>Durumunu bildir <Icon name="arrow" size={16} /></span>
+          </Link>
+        )}
+
+        <main className={styles.wrap}>{m ? children(m) : <Skeleton />}</main>
+      </div>
+
+      {m && (
+        <nav className={styles.tabbar} aria-label="Alt menü">
+          {mobile.map((n) => (
+            <Link key={n.key} href={n.href} aria-current={n.key === active ? "page" : undefined}>
+              <span className={styles.tabIcon}>
+                <Icon name={n.icon} />
+                {n.key === "nabiz" && live.length > 0 && <span className={styles.liveDot} />}
+              </span>
+              <span>{n.key === "saha" ? "Saha" : n.key === "panel" ? "Panel" : n.label}</span>
+            </Link>
+          ))}
+          <Link href="/profil" aria-current={active === "profil" || active === "ekip" || active === "kurum" ? "page" : undefined}>
+            <span className={styles.tabIcon}><Icon name="user" /></span>
+            <span>Hesap</span>
+          </Link>
+        </nav>
+      )}
     </div>
   );
+}
+
+function Skeleton() {
+  return (
+    <div className={styles.skeleton} aria-busy="true" aria-label="Yükleniyor">
+      <div style={{ width: "30%", height: 14 }} />
+      <div style={{ width: "60%", height: 40 }} />
+      <div style={{ width: "100%", height: 120 }} />
+      <div style={{ width: "100%", height: 220 }} />
+    </div>
+  );
+}
+
+/** Kısa bilgi mesajı (toast). */
+export function useToast() {
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => {
+    if (!msg) return;
+    const t = setTimeout(() => setMsg(null), 2600);
+    return () => clearTimeout(t);
+  }, [msg]);
+  const node = msg ? <div className="toast" role="status">{msg}</div> : null;
+  return [node, setMsg] as const;
 }

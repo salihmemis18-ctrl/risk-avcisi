@@ -2,9 +2,12 @@
 
 import Link from "next/link";
 import { AREA_BY_ID } from "@/core/checklist";
+import { TERMS } from "@/core/terms";
 import { CERT_LABEL, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
+import { EmptyOrg, Redirect } from "@/components/EmptyOrg";
+import { visibleSites } from "@/data/firebase-repo";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
@@ -14,7 +17,7 @@ const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", kapandi: "Kapandı"
 
 export default function PanelPage() {
   const { membership } = useAuth();
-  const { org, rows, error, reload } = useOrgData(membership?.orgId);
+  const { org, rows, error, loaded, reload } = useOrgData(membership?.orgId, membership ? visibleSites(membership) : undefined);
   const [selected, setSelected] = useSelectedSite();
 
   async function resetDemo() {
@@ -25,10 +28,13 @@ export default function PanelPage() {
   return (
     <Shell active="panel" onReset={resetDemo}>
       {(m) => {
-        if (error) return <p>{error}</p>;
+        if (!allowed(m, "panel.view")) return <Redirect to={allowed(m, "guardian.view") ? "/nabiz" : "/profil"} />;
+        if (error) return <p className="signal">{error}</p>;
+        if (loaded && rows.length === 0) return <EmptyOrg m={m} />;
         const row = rows.find((r) => r.site.id === selected) ?? rows[0];
         if (!org || !row) return <p className="muted">Yükleniyor…</p>;
         const { s } = row;
+        const t = TERMS[m.segment];
         const open = s.findings.filter((f) => f.state !== "kapandi");
         const critical = open.filter((f) => f.level === "kritik");
         const late = open.filter((f) => isOverdue(f));
@@ -54,10 +60,10 @@ export default function PanelPage() {
             </section>
 
             <section className="section">
-              <h2 className={styles.h2}>Kampüsler</h2>
+              <h2 className={styles.h2}>{t.Sites}</h2>
               <div className={styles.scroll}>
                 <table>
-                  <thead><tr><th>Kampüs</th><th>Puan</th><th>Açık kritik</th><th>Açık bulgu</th><th>Belge</th><th>Tarama</th></tr></thead>
+                  <thead><tr><th>{t.Site}</th><th>Puan</th><th>Açık kritik</th><th>Açık bulgu</th><th>Belge</th><th>Tarama</th></tr></thead>
                   <tbody>
                     {rows.map((r) => {
                       const o = r.s.findings.filter((f) => f.state !== "kapandi");

@@ -65,8 +65,8 @@ export function createDemoRepo(): Repo {
     async getOrg(orgId) {
       return load().orgs.find((o) => o.id === orgId) ?? null;
     },
-    async listSites(orgId) {
-      return load().sites.filter((s) => s.orgId === orgId);
+    async listSites(orgId, onlyIds) {
+      return load().sites.filter((s) => s.orgId === orgId && (!onlyIds || onlyIds.includes(s.id)));
     },
     async getSite({ orgId, siteId }) {
       return load().sites.find((s) => s.orgId === orgId && s.id === siteId) ?? null;

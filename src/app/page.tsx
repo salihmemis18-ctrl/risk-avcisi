@@ -184,7 +184,7 @@ export default function Home() {
         <span className={s.brand}>risk avcısı<span>.</span></span>
         <p>Riski bul. Kapat. Kanıtla.</p>
         <p className={s.small}>Risk Avcısı resmi denetimlerin, yapı güvenliği incelemesinin ya da iş güvenliği uzmanı değerlendirmesinin yerine geçmez. Acil durumda 112&apos;yi arayın.</p>
-        <p className={s.small}>© {new Date().getFullYear()} Risk Avcısı</p>
+        <p className={s.small}><Link href="/gizlilik">Gizlilik ve KVKK</Link> · © {new Date().getFullYear()} Risk Avcısı</p>
       </footer>
     </div>
   );

@@ -14,16 +14,17 @@ export interface SiteRow {
 }
 
 /** Kurumun tüm kampüsleri, özetleriyle birlikte. */
-export function useOrgData(orgId: string | null | undefined) {
+export function useOrgData(orgId: string | null | undefined, onlyIds?: string[]) {
   const [org, setOrg] = useState<Org | null>(null);
   const [rows, setRows] = useState<SiteRow[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     if (!orgId) return;
     try {
       const repo = getRepo();
-      const [o, sites] = await Promise.all([repo.getOrg(orgId), repo.listSites(orgId)]);
+      const [o, sites] = await Promise.all([repo.getOrg(orgId), repo.listSites(orgId, onlyIds)]);
       const loaded = await Promise.all(
         sites.map(async (site) => {
           const ref = { orgId, siteId: site.id };
@@ -39,16 +40,19 @@ export function useOrgData(orgId: string | null | undefined) {
       setOrg(o);
       setRows(loaded.filter((r): r is SiteRow => r !== null));
       setError(null);
+      setLoaded(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Veri yüklenemedi.");
+      const code = (e as { code?: string })?.code;
+      setError(code === "permission-denied" ? "Bu veriyi görme yetkin yok." : e instanceof Error ? e.message : "Veri yüklenemedi.");
+      setLoaded(true);
     }
-  }, [orgId]);
+  }, [orgId, onlyIds?.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  return { org, rows, error, reload: load };
+  return { org, rows, error, loaded, reload: load };
 }
 
 export const fmtDate = (iso: string | null | undefined) =>

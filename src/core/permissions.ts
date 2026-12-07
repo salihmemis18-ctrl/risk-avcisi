@@ -3,21 +3,38 @@
 import type { Role } from "./types";
 
 export type Action =
-  | "panel.view" // genel bakış
+  | "panel.view" // genel bakış, puanlar
   | "saha.answer" // saha taramasında cevap vermek
+  | "finding.view"
   | "finding.assign" // sorumlu atamak
   | "finding.start" // "başladık" demek
   | "finding.close" // kanıtla kapatmak
   | "report.view"
-  | "evidence.record"; // tatbikat / Nabız testi kaydı
+  | "evidence.record" // tatbikat / Nabız testi kaydı
+  | "nabiz.start" // olay ya da tatbikat başlatmak, bitirmek
+  | "nabiz.board" // herkesin durumunu görmek
+  | "nabiz.respond" // kendi durumunu bildirmek
+  | "class.report" // sınıf yoklaması girmek
+  | "guardian.view" // velinin çocuğunun sınıfını görmesi
+  | "team.manage" // davet, rol, kampüs atama
+  | "org.manage"; // kurum ve kampüs ayarları
 
 const TABLE: Record<Role, Action[]> = {
-  platform_admin: ["panel.view", "saha.answer", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record"],
-  org_admin: ["panel.view", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record"],
-  site_admin: ["panel.view", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record"],
-  assessor: ["panel.view", "saha.answer", "report.view"],
-  staff: ["panel.view", "finding.start"],
-  guardian: [],
+  platform_admin: [
+    "panel.view", "saha.answer", "finding.view", "finding.assign", "finding.start", "finding.close", "report.view",
+    "evidence.record", "nabiz.start", "nabiz.board", "nabiz.respond", "class.report", "team.manage", "org.manage",
+  ],
+  org_admin: [
+    "panel.view", "finding.view", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record",
+    "nabiz.start", "nabiz.board", "nabiz.respond", "class.report", "team.manage", "org.manage",
+  ],
+  site_admin: [
+    "panel.view", "finding.view", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record",
+    "nabiz.start", "nabiz.board", "nabiz.respond", "class.report",
+  ],
+  assessor: ["panel.view", "saha.answer", "finding.view", "report.view", "nabiz.respond"],
+  staff: ["panel.view", "finding.view", "finding.start", "nabiz.respond", "class.report"],
+  guardian: ["guardian.view", "nabiz.respond"],
 };
 
 export function can(role: Role, action: Action): boolean {

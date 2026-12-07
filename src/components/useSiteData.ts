@@ -13,7 +13,7 @@ export interface SiteData {
 }
 
 /** Kampüs verisi. İstenen kampüs yoksa kurumun ilk kampüsü açılır. */
-export function useSiteData(orgId: string | null | undefined, siteId: string) {
+export function useSiteData(orgId: string | null | undefined, siteId: string, onlyIds?: string[]) {
   const [data, setData] = useState<SiteData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,9 +21,9 @@ export function useSiteData(orgId: string | null | undefined, siteId: string) {
     if (!orgId) return;
     try {
       const repo = getRepo();
-      const sites = await repo.listSites(orgId);
+      const sites = await repo.listSites(orgId, onlyIds);
       const site = sites.find((s) => s.id === siteId) ?? sites[0];
-      if (!site) throw new Error("Bu kurumda henüz kampüs yok.");
+      if (!site) throw new Error(onlyIds ? "Sana henüz kampüs atanmamış. Yöneticinden atama iste." : "Bu kurumda henüz kampüs yok. Kurum sayfasından ekle.");
       const ref = { orgId, siteId: site.id };
       const [assessment, evidence] = await Promise.all([repo.latestAssessment(ref), repo.getEvidence(ref)]);
       setData({ site, sites, assessment, evidence });
@@ -31,7 +31,7 @@ export function useSiteData(orgId: string | null | undefined, siteId: string) {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Veri yüklenemedi.");
     }
-  }, [orgId, siteId]);
+  }, [orgId, siteId, onlyIds?.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     void reload();

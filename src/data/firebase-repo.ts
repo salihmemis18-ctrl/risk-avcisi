@@ -19,8 +19,10 @@ import {
   getDoc,
   getDocs,
   initializeFirestore,
+  documentId,
   limit,
   orderBy,
+  where,
   persistentLocalCache,
   persistentMultipleTabManager,
   query,
@@ -70,8 +72,10 @@ export function createFirebaseRepo(): Repo {
       const s = await getDoc(doc(db, "orgs", orgId));
       return s.exists() ? ({ ...s.data(), id: s.id } as Org) : null;
     },
-    async listSites(orgId) {
-      const s = await getDocs(collection(db, "orgs", orgId, "sites"));
+    async listSites(orgId, onlyIds) {
+      if (onlyIds && onlyIds.length === 0) return [];
+      const col = collection(db, "orgs", orgId, "sites");
+      const s = await getDocs(onlyIds ? query(col, where(documentId(), "in", onlyIds.slice(0, 30))) : col);
       return s.docs
         .map((d) => ({ ...d.data(), id: d.id, orgId }) as Site)
         .sort((a, b) => a.name.localeCompare(b.name, "tr"));
@@ -124,6 +128,11 @@ export function createFirebaseRepo(): Repo {
 
 // ---- Üyelik ve kurulum -------------------------------------------------
 
+/** Yöneticiler tüm kampüsleri, diğerleri yalnızca atandıklarını görür. */
+export function visibleSites(m: Pick<Membership, "role" | "siteIds">): string[] | undefined {
+  return m.role === "org_admin" || m.role === "platform_admin" ? undefined : m.siteIds;
+}
+
 export interface Membership {
   uid: string;
   orgId: string;
@@ -133,6 +142,10 @@ export interface Membership {
   owner: boolean;
   name: string;
   email: string;
+  /** Öğretmenin sınıfları ya da velinin çocuğunun sınıfları. */
+  classes: string[];
+  orgName: string;
+  segment: SegmentId;
 }
 
 /** Oturumdaki kullanıcının kurum üyeliği. Kurumu yoksa null. */
@@ -152,6 +165,9 @@ export async function loadMembership(uid: string, email: string): Promise<Member
     owner: o.data().ownerUid === uid,
     name: (md.name as string) ?? email,
     email,
+    classes: (md.classes as string[]) ?? [],
+    orgName: (o.data().name as string) ?? "",
+    segment: (o.data().segment as SegmentId) ?? "okul",
   };
 }
 
@@ -180,7 +196,10 @@ export async function addSite(orgId: string, name: string, segment: SegmentId, u
   const { db } = firebase();
   const siteRef = doc(collection(db, "orgs", orgId, "sites"));
   await setDoc(siteRef, { name });
-  await createFirebaseRepo().createAssessment({ orgId, siteId: siteRef.id }, segment, uid);
+  // Tarama açma yetkisi yalnızca kurucu ve değerlendiricide; yoksa değerlendirici sahada açar.
+  await createFirebaseRepo()
+    .createAssessment({ orgId, siteId: siteRef.id }, segment, uid)
+    .catch(() => undefined);
   return siteRef.id;
 }
 
@@ -197,5 +216,49 @@ export async function seedSampleSchool(orgId: string, uid: string): Promise<void
     batch.set(doc(siteRef, "meta", "evidence"), s.evidence);
     for (const [itemId, rec] of Object.entries(s.findings)) batch.set(doc(siteRef, "findings", itemId), rec);
     await batch.commit();
+  }
+}
+
+
+/**
+ * Kurumu ve tüm verisini siler (yalnızca kurucu). Hesap silmenin parçası.
+ * Firestore alt koleksiyonları kendiliğinden silmez; bilinen yolları tek tek sileriz.
+ */
+export async function deleteOrgCompletely(orgId: string): Promise<void> {
+  const { db } = firebase();
+  const { deleteDoc, query, where } = await import("firebase/firestore");
+  const delAll = async (path: string[]) => {
+    const snap = await getDocs(collection(db, path[0], ...path.slice(1)));
+    for (const d of snap.docs) await deleteDoc(d.ref);
+    return snap.docs;
+  };
+  const sites = await getDocs(collection(db, "orgs", orgId, "sites"));
+  for (const site of sites.docs) {
+    const base = ["orgs", orgId, "sites", site.id];
+    const assessments = await getDocs(collection(db, base[0], ...base.slice(1), "assessments"));
+    for (const a of assessments.docs) {
+      await delAll([...base, "assessments", a.id, "answers"]);
+      await deleteDoc(a.ref);
+    }
+    await delAll([...base, "findings"]);
+    await delAll([...base, "meta"]);
+    await deleteDoc(site.ref);
+  }
+  const events = await getDocs(collection(db, "orgs", orgId, "nabiz"));
+  for (const ev of events.docs) {
+    await delAll(["orgs", orgId, "nabiz", ev.id, "responses"]);
+    await delAll(["orgs", orgId, "nabiz", ev.id, "classes"]);
+    await deleteDoc(ev.ref);
+  }
+  const invites = await getDocs(query(collection(db, "invites"), where("orgId", "==", orgId)));
+  for (const i of invites.docs) await deleteDoc(i.ref);
+  // Diğer üyelerin kayıtları; kurucunun kendi üyeliği en son silinir (kurallar onu okuyor).
+  const members = await getDocs(collection(db, "orgs", orgId, "members"));
+  const ownerUid = (await getDoc(doc(db, "orgs", orgId))).data()?.ownerUid;
+  for (const mem of members.docs) if (mem.id !== ownerUid) await deleteDoc(mem.ref);
+  await deleteDoc(doc(db, "orgs", orgId));
+  if (ownerUid) {
+    await deleteDoc(doc(db, "orgs", orgId, "members", ownerUid)).catch(() => undefined);
+    await deleteDoc(doc(db, "users", ownerUid)).catch(() => undefined);
   }
 }
