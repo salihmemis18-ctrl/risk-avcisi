@@ -8,7 +8,7 @@ const ALL: SegmentId[] = ["okul", "kurum", "kobi", "ev"];
 const ORG: SegmentId[] = ["okul", "kurum", "kobi"];
 const BIG: SegmentId[] = ["okul", "kurum"];
 
-export const CHECKLIST_VERSION = "0.1.0";
+export const CHECKLIST_VERSION = "0.2.0";
 
 export const AREAS: Area[] = [
   { id: "cevre", no: 1, name: "Çevre ve konum", weight: 1, segments: ALL },
@@ -21,6 +21,8 @@ export const AREAS: Area[] = [
   { id: "koruma", no: 8, name: "Çocuk ve kişi koruma", weight: 1.25, segments: ["okul", "kurum"] },
   { id: "siber", no: 9, name: "Siber güvenlik ve veri", weight: 1, segments: ALL },
   { id: "saglik", no: 10, name: "Sağlık, ilk yardım ve hijyen", weight: 1, segments: ALL },
+  { id: "haberlesme", no: 11, name: "Acil durum haberleşmesi", weight: 1.25, segments: ALL },
+  { id: "sureklilik", no: 12, name: "İş sürekliliği ve toparlanma", weight: 1, segments: ORG },
 ];
 
 type Row = [
@@ -100,6 +102,22 @@ const ROWS: Record<AreaId, Row[]> = {
     [2, "İlk yardım dolabı tam ve son kullanma tarihleri geçerli mi?", "İlk Yardım Yönetmeliği", 3, 3],
     [3, "Kronik hastalık ve alerji bilgileri ilgili personelce biliniyor mu?", "MEB okul sağlığı rehberi", 3, 4, BIG],
     [4, "Mutfak, yemekhane ve su depolarında hijyen kontrolü yapılıyor mu?", "Gıda Hijyeni Yönetmeliği", 2, 4, ORG],
+  ],
+  haberlesme: [
+    [1, "Elektrik kesildiğinde de çalışan acil anons veya alarm sistemi var mı?", "Binaların Yangından Korunması Hakkında Yönetmelik", 3, 4, ORG],
+    [2, "GSM ve internet kesilirse kullanılacak alternatif haberleşme yolu belirli mi (telsiz, kurye, buluşma noktası)?", "ISO 22301", 3, 4],
+    [3, "Acil durum iletişim listesi güncel ve basılı bir kopyası erişilebilir yerde mi?", "Acil Durumlar Yönetmeliği", 3, 3],
+    [4, "Acil durumda aileleri ve çalışan yakınlarını kimin, hangi kanaldan bilgilendireceği belirli mi?", "ISO 22301", 3, 4, ORG],
+    [5, "Alternatif haberleşme yolları son 12 ayda gerçekten denendi mi?", "ISO 22301", 3, 3, ORG],
+    [6, "Aile, afet sonrası buluşma yerini ve il dışındaki irtibat kişisini belirledi mi?", "AFAD aile afet planı", 3, 4, ["ev"]],
+  ],
+  sureklilik: [
+    [1, "Kritik faaliyetler ve her birinin en fazla ne kadar süre durabileceği belirlenmiş mi?", "ISO 22301 (iş etki analizi)", 3, 4],
+    [2, "Kilit görevlerdeki kişilerin yedeği var mı?", "ISO 22301", 3, 3],
+    [3, "Bina kullanılamazsa faaliyetin sürdürüleceği alternatif yer ya da yöntem belirli mi?", "ISO 22301", 2, 4],
+    [4, "Kritik tedarikçiler (yemek, servis, bilgi işlem) için yedek ya da sözleşmede afet maddesi var mı?", "ISO 22301", 3, 3],
+    [5, "Kriz yönetim ekibi ve yetki devri sırası yazılı mı?", "ISO 22301", 3, 4],
+    [6, "Kritik kayıtların bina dışından erişilebilir güncel bir kopyası var mı?", "ISO 22301", 3, 4],
   ],
 };
 

@@ -7,7 +7,7 @@ import s from "./landing.module.css";
 
 const FEATURES = [
   { icon: "scan", t: "Saha taraması", d: "Değerlendirici telefonla, madde madde gezer. Fotoğraf çeker, olasılık ve şiddeti işaretler. İnternet yoksa da çalışır." },
-  { icon: "score", t: "Puan ve rapor", d: "10 alanda puan, her bulgu için son tarih. İmzalı rapor tek tuşla PDF olur." },
+  { icon: "score", t: "Puan ve rapor", d: "12 alanda puan, her bulgu için son tarih. İmzalı rapor tek tuşla PDF olur." },
   { icon: "check", t: "Eylem takibi", d: "Her bulguya sorumlu atanır. Bulgu, ne yapıldığı yazılıp fotoğrafı eklenmeden kapanmaz." },
   { icon: "pulse", t: "Nabız", d: "Deprem anında tek tuş: Güvendeyim, yardım lazım, mahsur kaldım. Kim nerede, dakikasında bilinir." },
   { icon: "bell", t: "Veli bildirimi", d: "Çocuğunuz güvende mi, nereden teslim alacaksınız? Okulu aramadan öğrenirsiniz." },

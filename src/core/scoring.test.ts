@@ -157,3 +157,17 @@ describe("hazırlık seviyesi kuralları", () => {
     expect(r.cert.level).toBe("temel");
   });
 });
+
+describe("kontrol listesi bütünlüğü", () => {
+  it("her maddenin rapor cümlesi var", async () => {
+    const { CHECKLIST } = await import("./checklist");
+    const { FINDING_TEXT } = await import("./findings-text");
+    expect(CHECKLIST.filter((i) => !FINDING_TEXT[i.id]).map((i) => i.id)).toEqual([]);
+  });
+  it("ev segmenti iş sürekliliği görmez, haberleşme görür", async () => {
+    const { areasFor, itemsFor } = await import("./checklist");
+    expect(areasFor("ev").map((a) => a.id)).not.toContain("sureklilik");
+    expect(itemsFor("ev").filter((i) => i.area === "haberlesme").map((i) => i.id)).toEqual(["haberlesme.02", "haberlesme.03", "haberlesme.06"]);
+    expect(itemsFor("okul").some((i) => i.id === "haberlesme.06")).toBe(false);
+  });
+});

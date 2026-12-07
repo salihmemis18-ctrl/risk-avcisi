@@ -1,5 +1,7 @@
 "use client";
 
+import { InstallApp } from "@/components/Pwa";
+
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -60,6 +62,11 @@ function Profil({ m }: { m: Membership }) {
           </li>
         ))}
       </ul>
+
+      <section className="panel">
+        <h2 className={s.h2}>Uygulama</h2>
+        <InstallApp />
+      </section>
 
       {!demo && (
         <>

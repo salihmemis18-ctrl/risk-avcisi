@@ -1,14 +1,19 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/components/AuthProvider";
+import { RegisterSW } from "@/components/Pwa";
 
 export const metadata: Metadata = {
   title: "Risk Avcısı",
   description: "Riski bul. Kapat. Kanıtla.",
   robots: { index: false, follow: false },
+  applicationName: "Risk Avcısı",
+  appleWebApp: { capable: true, title: "Risk Avcısı", statusBarStyle: "black-translucent" },
+  icons: { icon: "/favicon.png", apple: "/icons/apple-touch-icon.png" },
+  formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#F4F2ED", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0b0b0b", width: "device-width", initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -23,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <AuthProvider>{children}</AuthProvider>
+        <RegisterSW />
       </body>
     </html>
   );

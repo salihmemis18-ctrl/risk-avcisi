@@ -23,7 +23,9 @@ export type AreaId =
   | "teknik"
   | "koruma"
   | "siber"
-  | "saglik";
+  | "saglik"
+  | "haberlesme"
+  | "sureklilik";
 
 export interface Area {
   id: AreaId;
