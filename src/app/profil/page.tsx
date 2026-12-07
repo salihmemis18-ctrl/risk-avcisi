@@ -28,6 +28,7 @@ function Profil({ m }: { m: Membership }) {
     { href: "/kurum", icon: "building", label: m.segment === "ev" ? "Aile ve ev" : `${TERMS[m.segment].Org} ve ${TERMS[m.segment].sites}`, show: allowed(m, "org.manage") },
     { href: "/ozet", icon: "doc", label: "Yönetici özeti (PDF, Excel)", show: allowed(m, "report.view") },
     { href: "/rapor", icon: "doc", label: "Rapor", show: allowed(m, "report.view") },
+    { href: "/kayit", icon: "clock", label: "İşlem kaydı", show: allowed(m, "org.manage") },
     { href: "/eylemler", icon: "check", label: "Eylemler", show: allowed(m, "finding.view") },
     { href: "/nabiz", icon: "pulse", label: "Nabız", show: allowed(m, "nabiz.respond") || allowed(m, "guardian.view") },
     { href: "/gizlilik", icon: "shield", label: "Gizlilik ve KVKK", show: true },

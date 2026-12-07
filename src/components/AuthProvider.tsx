@@ -12,6 +12,7 @@ import type { Role } from "@/core/types";
 import { firebase, firebaseConfigured, loadMembership, type Membership } from "@/data/firebase-repo";
 import { acceptInvite, myInvite, type Invite } from "@/data/team";
 import { demoActive } from "@/data/mode";
+import { setActor } from "@/data/audit";
 import { DEMO_ROLES_FOR, DEMO_USER, useDemoSegment, useRole } from "./session";
 import { DEMO_ORGS, sampleFor } from "@/data/seed";
 import { roleLabel } from "@/core/terms";
@@ -126,6 +127,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     orgName: demoOrg.name,
     segment: demoSeg,
   };
+
+  const active = demo ? demoMembership : membership;
+  // İşlem kaydı kimin adına yazılacağını bilsin.
+  setActor(active ? { uid: active.uid, name: active.name || active.email, role: active.role, orgId: active.orgId, segment: active.segment } : null);
 
   const value: AuthState = {
     status,

@@ -197,6 +197,7 @@ export async function addSite(orgId: string, name: string, segment: SegmentId, u
   const { db } = firebase();
   const siteRef = doc(collection(db, "orgs", orgId, "sites"));
   await setDoc(siteRef, { name });
+  void import("./audit").then(({ audit }) => audit("yer.ekle", `Yeni yer ekledi: ${name}`, siteRef.id, orgId));
   // Tarama açma yetkisi yalnızca kurucu ve değerlendiricide; yoksa değerlendirici sahada açar.
   await createFirebaseRepo()
     .createAssessment({ orgId, siteId: siteRef.id }, segment, uid)
@@ -251,6 +252,7 @@ export async function deleteOrgCompletely(orgId: string): Promise<void> {
     await delAll(["orgs", orgId, "nabiz", ev.id, "classes"]);
     await deleteDoc(ev.ref);
   }
+  await delAll(["orgs", orgId, "log"]);
   const invites = await getDocs(query(collection(db, "invites"), where("orgId", "==", orgId)));
   for (const i of invites.docs) await deleteDoc(i.ref);
   // Diğer üyelerin kayıtları; kurucunun kendi üyeliği en son silinir (kurallar onu okuyor).

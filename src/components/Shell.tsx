@@ -15,7 +15,7 @@ import { allowed, useAuth } from "./AuthProvider";
 import Icon, { type IconName } from "./Icon";
 import styles from "./shell.module.css";
 
-export type NavKey = "panel" | "saha" | "eylemler" | "nabiz" | "rapor" | "ozet" | "ekip" | "kurum" | "profil";
+export type NavKey = "panel" | "saha" | "eylemler" | "nabiz" | "rapor" | "ozet" | "kayit" | "ekip" | "kurum" | "profil";
 
 const NAV: { key: NavKey; href: string; label: string; icon: IconName; need: Action | Action[] }[] = [
   { key: "panel", href: "/panel", label: "Genel bakış", icon: "home", need: "panel.view" },
@@ -25,6 +25,7 @@ const NAV: { key: NavKey; href: string; label: string; icon: IconName; need: Act
   { key: "ozet", href: "/ozet", label: "Yönetici özeti", icon: "shield", need: "org.manage" },
   { key: "rapor", href: "/rapor", label: "Rapor", icon: "doc", need: "report.view" },
   { key: "ekip", href: "/ekip", label: "Ekip", icon: "team", need: "team.manage" },
+  { key: "kayit", href: "/kayit", label: "İşlem kaydı", icon: "clock", need: "org.manage" },
   { key: "kurum", href: "/kurum", label: "Ayarlar", icon: "building", need: "org.manage" },
 ];
 

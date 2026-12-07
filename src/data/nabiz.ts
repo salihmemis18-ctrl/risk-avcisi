@@ -20,6 +20,7 @@ import {
 import type { ClassReport, NabizEvent, NabizKind, NabizResponse, NabizStatus, Role } from "@/core/types";
 import { firebase } from "./firebase-repo";
 import { demoActive } from "./mode";
+import { audit } from "./audit";
 import * as demo from "./nabiz-demo";
 
 const evCol = (orgId: string) => collection(firebase().db, "orgs", orgId, "nabiz");
@@ -70,7 +71,10 @@ export async function startEvent(
   orgId: string,
   p: { kind: NabizKind; title: string; siteIds: string[]; uid: string; name: string },
 ): Promise<string> {
-  if (demoActive()) return demo.startEvent(orgId, p);
+  if (demoActive()) {
+    void audit("nabiz.basla", `${p.kind === "tatbikat" ? "Tatbikat" : "Olay"} başlattı: ${p.title}`, undefined, orgId);
+    return demo.startEvent(orgId, p);
+  }
   const ref = doc(evCol(orgId));
   const ev: Omit<NabizEvent, "id"> = {
     kind: p.kind,
@@ -82,10 +86,12 @@ export async function startEvent(
     active: true,
   };
   await setDoc(ref, ev);
+  void audit("nabiz.basla", `${p.kind === "tatbikat" ? "Tatbikat" : "Olay"} başlattı: ${p.title}`, undefined, orgId);
   return ref.id;
 }
 
 export async function endEvent(orgId: string, eventId: string) {
+  void audit("nabiz.bitir", "Nabız olayını bitirdi", undefined, orgId);
   if (demoActive()) return demo.endEvent(orgId, eventId);
   await updateDoc(doc(evCol(orgId), eventId), { active: false, endedAt: new Date().toISOString() });
 }

@@ -19,6 +19,10 @@ import {
 } from "firebase/firestore";
 import type { Role } from "@/core/types";
 import { firebase } from "./firebase-repo";
+import { audit } from "./audit";
+import type { Role as AuditRole } from "@/core/types";
+
+const roleWord = (r: AuditRole) => ({ org_admin: "yönetici", site_admin: "sorumlu", assessor: "değerlendirici", staff: "çalışan", guardian: "yakın", platform_admin: "platform" } as Record<AuditRole, string>)[r] ?? r;
 
 export interface Member {
   uid: string;
@@ -69,10 +73,12 @@ export async function createInvite(inv: Omit<Invite, "createdAt">): Promise<void
     throw new Error("Bu e-postaya başka bir kurumdan bekleyen davet var.");
   const { email: _e, ...rest } = inv;
   await setDoc(doc(db, "invites", email), { ...rest, createdAt: new Date().toISOString() });
+  void audit("ekip.davet", `Davet gönderdi: ${email} (${roleWord(inv.role)})`, undefined, inv.orgId);
 }
 
 export async function cancelInvite(email: string): Promise<void> {
   await deleteDoc(doc(firebase().db, "invites", normEmail(email)));
+  void audit("ekip.davet-iptal", `Daveti iptal etti: ${normEmail(email)}`);
 }
 
 /** Oturumdaki kullanıcıya bekleyen davet var mı? */
@@ -95,14 +101,20 @@ export async function acceptInvite(inv: Invite, uid: string, name: string, email
   batch.set(doc(db, "users", uid), { orgId: inv.orgId, email: normEmail(email), name });
   batch.delete(doc(db, "invites", normEmail(email)));
   await batch.commit();
+  void audit("ekip.katil", `Ekibe katıldı (${roleWord(inv.role)})`, undefined, inv.orgId);
 }
 
 export async function updateMember(orgId: string, uid: string, patch: Partial<Pick<Member, "role" | "siteIds" | "classes">>) {
   await updateDoc(doc(firebase().db, "orgs", orgId, "members", uid), patch);
+  const who = await getDoc(doc(firebase().db, "orgs", orgId, "members", uid)).then((d) => d.data()?.name as string | undefined).catch(() => undefined);
+  const what = [patch.role ? `rolü ${roleWord(patch.role)}` : "", patch.siteIds ? `yer yetkisi (${patch.siteIds.length})` : "", patch.classes ? `birimler: ${patch.classes.join(", ")}` : ""].filter(Boolean).join(", ");
+  void audit("ekip.degistir", `${who ?? "Bir üyenin"} yetkisini değiştirdi${what ? `: ${what}` : ""}`, undefined, orgId);
 }
 
 export async function removeMember(orgId: string, uid: string) {
+  const who = await getDoc(doc(firebase().db, "orgs", orgId, "members", uid)).then((d) => d.data()?.name as string | undefined).catch(() => undefined);
   await deleteDoc(doc(firebase().db, "orgs", orgId, "members", uid));
+  void audit("ekip.cikar", `Ekipten çıkardı: ${who ?? uid}`, undefined, orgId);
 }
 
 /** Kullanıcının kendi adını değiştirmesi. */
@@ -125,10 +137,12 @@ export async function leaveOrg(orgId: string, uid: string) {
 
 export async function renameOrg(orgId: string, name: string) {
   await updateDoc(doc(firebase().db, "orgs", orgId), { name });
+  void audit("kurum.ad", `Kurum adını “${name}” yaptı`, undefined, orgId);
 }
 
 export async function renameSite(orgId: string, siteId: string, name: string) {
   await updateDoc(doc(firebase().db, "orgs", orgId, "sites", siteId), { name });
+  void audit("yer.ad", `Yer adını “${name}” yaptı`, siteId, orgId);
 }
 
 /** Kampüsün konumu ve tehlike profili. */
@@ -144,4 +158,5 @@ export async function saveSiteHazards(
         .map(([k, v]) => [k, v && typeof v === "object" && !Array.isArray(v) ? clean(v) : v]),
     );
   await updateDoc(doc(firebase().db, "orgs", orgId, "sites", siteId), clean(p));
+  void audit("yer.konum", `Konum tehlikesini güncelledi${p.district || p.province ? `: ${[p.district, p.province].filter(Boolean).join(", ")}` : ""}${p.hazards.pga475 !== undefined ? ` · PGA ${p.hazards.pga475} g` : ""}`, siteId, orgId);
 }
