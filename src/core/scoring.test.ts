@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { itemsFor } from "./checklist";
-import { areaScores, certificate, closeRecord, deriveFindings, isOverdue, overallScore, riskLevel, summarize } from "./scoring";
+import { areaScores, certificate, closeRecord, deriveFindings, isOverdue, overallScore, riskLevel, summarize, returnRecord, verifyRecord } from "./scoring";
 import { can } from "./permissions";
 import { foldTr, pgaClass } from "./hazards";
 import type { Answer, AnswerStatus, Assessment } from "./types";
@@ -178,5 +178,43 @@ describe("saha rehberi", () => {
     const { GUIDE } = await import("./guide");
     expect(CHECKLIST.filter((i) => !GUIDE[i.id]).map((i) => i.id)).toEqual([]);
     expect(Object.keys(GUIDE).length).toBe(CHECKLIST.length);
+  });
+});
+
+describe("kritik bulguda iki kişi kuralı", () => {
+  const drill = { lastDrillAt: "2026-05-01T00:00:00Z", nabizTestedAt: "2026-06-01T00:00:00Z" };
+  const a = () => make((id) => (id === "yangin.04" ? "uygun_degil" : "uygun"));
+  it("kritik bulgu kapatılınca onaya gider ve seviye açılmaz", () => {
+    const rec = closeRecord(undefined, "Ayşe", "Zincir söküldü, panik bar takıldı.", undefined, NOW, { byUid: "u1", level: "kritik" });
+    expect(rec.state).toBe("dogrulama");
+    expect(summarize(a(), drill, NOW, { "yangin.04": rec }).cert.level).toBe("yok");
+  });
+  it("kapatan kişi kendi kapattığını onaylayamaz", () => {
+    const rec = closeRecord(undefined, "Ayşe", "Zincir söküldü, panik bar takıldı.", undefined, NOW, { byUid: "u1", level: "kritik" });
+    expect(() => verifyRecord(rec, "Ayşe", "u1", NOW)).toThrow();
+    const ok = verifyRecord(rec, "Mehmet", "u2", NOW);
+    expect(ok.state).toBe("kapandi");
+    expect(summarize(a(), drill, NOW, { "yangin.04": ok }).cert.level).toBe("ornek");
+  });
+  it("geri gönderilen bulgu devam eder, yeniden kapanışta not temizlenir", () => {
+    const rec = closeRecord(undefined, "Ayşe", "Zincir söküldü, panik bar takıldı.", undefined, NOW, { byUid: "u1", level: "kritik" });
+    const back = returnRecord(rec, "Dolap hâlâ kapının önünde.");
+    expect(back.state).toBe("devam");
+    expect(closeRecord(back, "Ayşe", "Dolap da kaldırıldı, kapı açık.", undefined, NOW, { byUid: "u1", level: "kritik" }).returnNote).toBeUndefined();
+  });
+  it("kritik olmayan bulgu doğrudan kapanır", () => {
+    expect(closeRecord(undefined, "Ayşe", "Söndürücüler dolduruldu.", undefined, NOW, { level: "orta" }).state).toBe("kapandi");
+  });
+});
+
+describe("kontrol edilemedi", () => {
+  it("tamamlanmaya ve puana sayılmaz", () => {
+    const a = make(() => "uygun");
+    const id = Object.keys(a.answers)[0];
+    a.answers[id] = { ...a.answers[id], status: "kontrol_edilemedi", note: "Oda kilitli" };
+    const r = summarize(a, { lastDrillAt: "2026-05-01T00:00:00Z" }, NOW);
+    expect(r.provisional).toBe(true);
+    expect(r.overall).toBe(100);
+    expect(r.cert.level).toBe("yok");
   });
 });

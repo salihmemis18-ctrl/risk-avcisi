@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Risk Avcısı — Firestore güvenlik kuralları (v0.4)
+// Risk Avcısı — Firestore güvenlik kuralları (v0.5)
 // İlke: her okuma ve yazma, kullanıcının o kurumdaki üyelik belgesine bakılarak verilir.
 // Bir kurumun kullanıcısı başka kurumun hiçbir verisini göremez. Kimse kendi rolünü yükseltemez.
 
@@ -100,12 +100,25 @@ service cloud.firestore {
         // Bulgu takibi: müdür ve yönetici atar ve kapatır; çalışan yalnızca "devam" diyebilir. Kanıtsız kapanış yok.
         match /findings/{itemId} {
           allow read: if platformAdmin() || canSeeSite(orgId, siteId);
-          allow create, update: if (canManageSite(orgId, siteId)
-                           || (hasRole(orgId, ['staff']) && canSeeSite(orgId, siteId) && request.resource.data.state == 'devam'))
-                        && request.resource.data.state in ['acik', 'devam', 'kapandi']
-                        && (request.resource.data.state != 'kapandi'
-                            || (request.resource.data.evidenceNote is string && request.resource.data.evidenceNote.size() >= 10))
-                        && (!('evidencePhoto' in request.resource.data) || request.resource.data.evidencePhoto.size() < 400000);
+          // Yöneticiler ve "başladık" diyen personel: açık, devam, onaya gönderme, kapama.
+          // Kritik bulgunun onayı (dogrulama → kapandi) ayrı kuralla, kapatan kişi dışındakilerce verilir.
+          allow create, update: if (
+                            (canManageSite(orgId, siteId)
+                              || (hasRole(orgId, ['staff']) && canSeeSite(orgId, siteId) && request.resource.data.state == 'devam'))
+                            && request.resource.data.state in ['acik', 'devam', 'dogrulama', 'kapandi']
+                            && !(resource != null && resource.data.state == 'dogrulama' && request.resource.data.state == 'kapandi'
+                                 && resource.data.get('closedByUid', '') == uid())
+                          )
+                          && (!(request.resource.data.state in ['dogrulama', 'kapandi'])
+                              || (request.resource.data.evidenceNote is string && request.resource.data.evidenceNote.size() >= 10))
+                          && (!('evidencePhoto' in request.resource.data) || request.resource.data.evidencePhoto.size() < 400000);
+          // Değerlendirici: yalnızca onay bekleyen bulguyu onaylar ya da geri gönderir; kendi kapattığını onaylayamaz.
+          allow update: if hasRole(orgId, ['assessor']) && canSeeSite(orgId, siteId)
+                        && resource.data.state == 'dogrulama'
+                        && resource.data.get('closedByUid', '') != uid()
+                        && ((request.resource.data.state == 'kapandi' && request.resource.data.verifiedByUid == uid())
+                            || (request.resource.data.state == 'devam' && request.resource.data.returnNote is string))
+                        && request.resource.data.evidenceNote == resource.data.evidenceNote;
           allow delete: if isOwner(orgId);
         }
 
@@ -124,7 +137,7 @@ service cloud.firestore {
                          && !('completedAt' in get(/databases/$(database)/documents/orgs/$(orgId)/sites/$(siteId)/assessments/$(aid)).data)
                          && request.resource.data.answeredBy == uid()
                          && request.resource.data.itemId == itemId
-                         && request.resource.data.status in ['uygun', 'kismen', 'uygun_degil', 'kapsam_disi']
+                         && request.resource.data.status in ['uygun', 'kismen', 'uygun_degil', 'kapsam_disi', 'kontrol_edilemedi']
                          && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 600000);
             allow delete: if isOwner(orgId);
           }

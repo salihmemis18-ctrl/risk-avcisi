@@ -14,7 +14,7 @@ import type {
   SiteEvidence,
 } from "./types";
 
-export const POINTS: Record<Exclude<AnswerStatus, "kapsam_disi">, number> = {
+export const POINTS: Record<Exclude<AnswerStatus, "kapsam_disi" | "kontrol_edilemedi">, number> = {
   uygun: 2,
   kismen: 1,
   uygun_degil: 0,
@@ -51,7 +51,7 @@ export function areaScores(a: Assessment): AreaScore[] {
     let answered = 0;
     for (const item of inArea) {
       const ans = a.answers[item.id];
-      if (!ans) continue;
+      if (!ans || ans.status === "kontrol_edilemedi") continue;
       answered++;
       if (ans.status === "kapsam_disi") continue;
       got += POINTS[ans.status];
@@ -81,7 +81,8 @@ export function overallScore(scores: AreaScore[]): number | null {
 
 export function progress(a: Assessment): { answered: number; total: number } {
   const items = itemsFor(a.segment);
-  return { answered: items.filter((i) => a.answers[i.id]).length, total: items.length };
+  // "Kontrol edilemedi" cevaplanmış sayılmaz: tarama o madde bakılana kadar tamamlanmış olmaz.
+  return { answered: items.filter((i) => a.answers[i.id] && a.answers[i.id].status !== "kontrol_edilemedi").length, total: items.length };
 }
 
 /** "Uygun değil" ve "Kısmen" cevaplardan bulgu üretir; takip kayıtlarını üstüne işler. */
@@ -182,6 +183,15 @@ export const CERT_LABEL: Record<CertificateLevel, string> = {
   ornek: "Örnek",
 };
 
+/** Kritik bulgular kapatıldığında ikinci bir kişinin onayına gider. */
+export const NEEDS_VERIFY: RiskLevel[] = ["kritik"];
+
+export const COST_LABEL: Record<import("./types").CostBand, string> = {
+  dusuk: "Düşük (5.000 TL altı)",
+  orta: "Orta (5.000–50.000 TL)",
+  yuksek: "Yüksek (50.000 TL üstü)",
+};
+
 /** Son tarihi geçmiş ve kapanmamış mı? */
 export function isOverdue(f: Finding, now = new Date()): boolean {
   return f.state !== "kapandi" && !!f.dueAt && new Date(f.dueAt).getTime() < now.getTime();
@@ -197,17 +207,39 @@ export function closeRecord(
   evidenceNote: string,
   evidencePhoto?: string,
   now = new Date(),
+  opts: { byUid?: string; level?: RiskLevel } = {},
 ): FindingRecord {
   const note = evidenceNote.trim();
   if (note.length < 10) throw new Error("Kapanış için en az bir cümlelik kanıt notu gerekli.");
+  const verify = !!opts.level && NEEDS_VERIFY.includes(opts.level);
+  const rest = { ...prev };
+  delete rest.returnNote;
+  delete rest.verifiedAt;
+  delete rest.verifiedBy;
+  delete rest.verifiedByUid;
   return {
-    ...prev,
-    state: "kapandi",
+    ...rest,
+    state: verify ? "dogrulama" : "kapandi",
     closedAt: now.toISOString(),
     closedBy: by,
+    ...(opts.byUid ? { closedByUid: opts.byUid } : {}),
     evidenceNote: note,
     ...(evidencePhoto ? { evidencePhoto } : {}),
   };
+}
+
+/** İkinci kişi onayı: kapatan kişi kendi kapattığını onaylayamaz. */
+export function verifyRecord(prev: FindingRecord, by: string, byUid: string, now = new Date()): FindingRecord {
+  if (prev.state !== "dogrulama") throw new Error("Bu bulgu onay beklemiyor.");
+  if (prev.closedByUid && prev.closedByUid === byUid) throw new Error("Kendi kapattığın bulguyu onaylayamazsın; başka bir yetkili onaylamalı.");
+  return { ...prev, state: "kapandi", verifiedAt: now.toISOString(), verifiedBy: by, verifiedByUid: byUid };
+}
+
+/** Doğrulayan yetersiz bulursa bulgu "devam ediyor"a döner, kanıt notu korunur. */
+export function returnRecord(prev: FindingRecord, reason: string): FindingRecord {
+  const r = reason.trim();
+  if (r.length < 5) throw new Error("Neden yetersiz olduğunu kısaca yaz.");
+  return { ...prev, state: "devam", returnNote: r };
 }
 
 /** Paneller için tek çağrıda özet. */

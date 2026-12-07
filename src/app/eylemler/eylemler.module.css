@@ -20,7 +20,7 @@
 .actions :global(.btn) { min-height: 40px; padding: 0 14px; }
 .form { margin-left: 126px; display: flex; flex-wrap: wrap; gap: 12px; align-items: end; padding: 16px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 16px; }
 .form label { display: flex; flex-direction: column; gap: 4px; }
-.form input:not([type="file"]), .form textarea { min-height: 44px; border: 1px solid var(--rule-2); background: var(--paper); border-radius: 12px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--ink); min-width: 260px; }
+.form select, .form input:not([type="file"]), .form textarea { min-height: 44px; border: 1px solid var(--rule-2); background: var(--paper); border-radius: 12px; padding: 8px 12px; font: inherit; font-size: 16px; color: var(--ink); min-width: 260px; }
 .wide { flex: 1 1 320px; }
 .wide textarea { width: 100%; }
 .photo img { width: 120px; height: 90px; object-fit: cover; margin-top: 6px; }
@@ -32,6 +32,8 @@
   .main { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .meta { grid-template-columns: 1fr 1fr; }
   .actions, .form, .evidence { margin-left: 0; }
-  .form input:not([type="file"]), .form textarea { min-width: 0; width: 100%; }
+  .form select, .form input:not([type="file"]), .form textarea { min-width: 0; width: 100%; }
   .form label { width: 100%; }
 }
+
+.returned { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(226, 84, 28, 0.4); background: rgba(226, 84, 28, 0.08); font-size: 14px; }

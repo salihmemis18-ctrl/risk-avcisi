@@ -14,7 +14,7 @@ import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./panel.module.css";
 import HazardCard from "@/components/HazardCard";
 
-const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", kapandi: "Kapandı" } as const;
+const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", dogrulama: "Onay bekliyor", kapandi: "Kapandı" } as const;
 
 export default function PanelPage() {
   const { membership } = useAuth();
@@ -130,6 +130,17 @@ export default function PanelPage() {
                 <h2 className={styles.h2}>Açık bulgular <span className="m muted" style={{ fontSize: 15 }}>{open.length}</span></h2>
                 <Link href="/eylemler">Eylemlere git →</Link>
               </div>
+              {(() => {
+                const waiting = open.filter((f) => f.state === "dogrulama").length;
+                const quick = open.filter((f) => f.record?.cost === "dusuk" && f.state !== "dogrulama").length;
+                if (!waiting && !quick) return null;
+                return (
+                  <p className={styles.quick}>
+                    {waiting > 0 && <span><b className="m">{waiting}</b> kritik bulgu kapatıldı, onay bekliyor.</span>}
+                    {quick > 0 && <span><b className="m">{quick}</b> açık bulgu düşük maliyetle (5.000 TL altı) kapatılabilir. Önce bunlarla başlayın.</span>}
+                  </p>
+                );
+              })()}
               <div className={styles.scroll}>
                 <table>
                   <thead><tr><th>Seviye</th><th>Bulgu</th><th>Durum</th><th>Sorumlu</th><th>Son tarih</th></tr></thead>

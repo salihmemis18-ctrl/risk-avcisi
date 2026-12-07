@@ -24,3 +24,6 @@
   .kpis strong { font-size: 30px; }
   .split { grid-template-columns: 1fr; gap: 28px; }
 }
+
+.quick { margin: 0 0 12px; display: flex; flex-direction: column; gap: 4px; font-size: 14.5px; color: var(--muted-2); }
+.quick b { color: var(--signal-text); }

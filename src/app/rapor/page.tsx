@@ -1,6 +1,6 @@
 "use client";
 
-import { AREA_BY_ID, CHECKLIST_VERSION } from "@/core/checklist";
+import { AREA_BY_ID, CHECKLIST_VERSION, ITEM_BY_ID } from "@/core/checklist";
 import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import type { RiskLevel } from "@/core/types";
 import { getRepo } from "@/data";
@@ -14,7 +14,7 @@ import styles from "./rapor.module.css";
 import { Levels } from "@/components/HazardCard";
 
 const LEVELS: RiskLevel[] = ["kritik", "yuksek", "orta", "dusuk"];
-const STATE = { acik: "Açık", devam: "Devam", kapandi: "Kapandı" } as const;
+const STATE = { acik: "Açık", devam: "Devam", dogrulama: "Onay bekliyor", kapandi: "Kapandı" } as const;
 
 export default function RaporPage() {
   const { membership } = useAuth();
@@ -124,7 +124,7 @@ export default function RaporPage() {
                         <td>
                           {f.title}
                           <div className={styles.sub}>{AREA_BY_ID[f.area].name}{f.owner ? ` · Sorumlu: ${f.owner}` : ""}</div>
-                          {f.state === "kapandi" && f.record?.evidenceNote && <div className={styles.sub}>Kanıt: {f.record.evidenceNote}</div>}
+                          {(f.state === "kapandi" || f.state === "dogrulama") && f.record?.evidenceNote && <div className={styles.sub}>Kanıt: {f.record.evidenceNote}{f.record.verifiedBy ? ` · Onaylayan: ${f.record.verifiedBy}` : ""}</div>}
                         </td>
                         <td style={{ whiteSpace: "nowrap" }}><span className={`sev ${f.level}`} />{LEVEL_LABEL[f.level]}</td>
                         <td className={`m ${styles.num}`}>{f.score}</td>
@@ -143,6 +143,20 @@ export default function RaporPage() {
                 <ul className={styles.missing}>{s.cert.missing.map((m) => <li key={m}>{m}</li>)}</ul>
               </section>
             )}
+
+            {(() => {
+              const un = Object.values(assessment.answers).filter((a) => a.status === "kontrol_edilemedi" && ITEM_BY_ID[a.itemId]);
+              if (un.length === 0) return null;
+              return (
+                <section className="section">
+                  <h2>Kontrol edilemeyen maddeler <span className="m muted">{un.length}</span></h2>
+                  <p className="muted">Bu maddelere sahada bakılamadı. Bakılana kadar tarama tamamlanmış sayılmaz ve puana girmez.</p>
+                  <ul className={styles.missing}>
+                    {un.map((a) => <li key={a.itemId}><b>{ITEM_BY_ID[a.itemId].question}</b>{a.note ? ` · Neden: ${a.note}` : ""}</li>)}
+                  </ul>
+                </section>
+              );
+            })()}
 
             <section className={`section ${styles.method}`}>
               <h2>Yöntem ve sınırlar</h2>

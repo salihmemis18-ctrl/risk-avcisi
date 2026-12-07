@@ -53,7 +53,8 @@ export interface ChecklistItem {
 }
 
 /** Uygun 2 · Kısmen 1 · Uygun değil 0 · Kapsam dışı (puana girmez) */
-export type AnswerStatus = "uygun" | "kismen" | "uygun_degil" | "kapsam_disi";
+/** kontrol_edilemedi: sahada bakılamadı (kilitli oda vb.); nedeni nota yazılır, tamamlanmaya sayılmaz. */
+export type AnswerStatus = "uygun" | "kismen" | "uygun_degil" | "kapsam_disi" | "kontrol_edilemedi";
 
 export interface Answer {
   itemId: string;
@@ -70,7 +71,9 @@ export interface Answer {
 
 export type RiskLevel = "kritik" | "yuksek" | "orta" | "dusuk";
 
-export type FindingState = "acik" | "devam" | "kapandi";
+/** dogrulama: kritik bulgu kapatıldı, ikinci bir kişinin onayını bekliyor. */
+export type FindingState = "acik" | "devam" | "dogrulama" | "kapandi";
+export type CostBand = "dusuk" | "orta" | "yuksek";
 
 export interface Finding {
   id: string;
@@ -104,6 +107,15 @@ export interface FindingRecord {
   evidenceNote?: string;
   /** Kapanış fotoğrafı. Demoda küçük JPEG (data URL), canlıda Storage yolu. */
   evidencePhoto?: string;
+  closedByUid?: string;
+  /** Kritik bulguda kapatan kişiden farklı biri onaylar. */
+  verifiedAt?: string;
+  verifiedBy?: string;
+  verifiedByUid?: string;
+  /** Doğrulayan yetersiz bulup geri gönderdiyse nedeni. */
+  returnNote?: string;
+  /** Tahmini maliyet aralığı: yönetim önceliklendirmesi için. */
+  cost?: CostBand;
 }
 
 export type CertificateLevel = "yok" | "temel" | "ileri" | "ornek";

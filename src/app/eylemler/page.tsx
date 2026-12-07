@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { AREA_BY_ID } from "@/core/checklist";
-import { closeRecord, isOverdue, LEVEL_LABEL } from "@/core/scoring";
-import type { Finding } from "@/core/types";
+import { closeRecord, COST_LABEL, isOverdue, LEVEL_LABEL, NEEDS_VERIFY, returnRecord, verifyRecord } from "@/core/scoring";
+import type { CostBand, Finding } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
 import Shell from "@/components/Shell";
@@ -15,9 +15,10 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./eylemler.module.css";
 
-type Filter = "acik" | "geciken" | "kapandi" | "tumu";
+type Filter = "acik" | "onay" | "geciken" | "kapandi" | "tumu";
 const FILTERS: { id: Filter; label: string }[] = [
   { id: "acik", label: "Açık" },
+  { id: "onay", label: "Onay bekleyen" },
   { id: "geciken", label: "Geciken" },
   { id: "kapandi", label: "Kapanan" },
   { id: "tumu", label: "Tümü" },
@@ -45,12 +46,13 @@ export default function EylemlerPage() {
         const all = row.s.findings;
         const counts = {
           acik: all.filter((f) => f.state !== "kapandi").length,
+          onay: all.filter((f) => f.state === "dogrulama").length,
           geciken: all.filter((f) => isOverdue(f)).length,
           kapandi: all.filter((f) => f.state === "kapandi").length,
           tumu: all.length,
         };
         const list = all.filter((f) =>
-          filter === "acik" ? f.state !== "kapandi" : filter === "geciken" ? isOverdue(f) : filter === "kapandi" ? f.state === "kapandi" : true,
+          filter === "acik" ? f.state !== "kapandi" : filter === "onay" ? f.state === "dogrulama" : filter === "geciken" ? isOverdue(f) : filter === "kapandi" ? f.state === "kapandi" : true,
         );
         const ref = { orgId: org.id, siteId: row.site.id };
 
@@ -78,7 +80,7 @@ export default function EylemlerPage() {
 
             <ol className={styles.list}>
               {list.map((f) => (
-                <FindingRow key={f.id} f={f} m={m} by={demo ? DEMO_USER[m.role] : m.name} onSave={async (rec) => { await getRepo().setFindingRecord(ref, f.itemId, rec); await reload(); }} />
+                <FindingRow key={f.id} f={f} m={m} by={demo ? DEMO_USER[m.role] : m.name} byUid={demo ? `demo-${m.role}` : m.uid} onSave={async (rec) => { await getRepo().setFindingRecord(ref, f.itemId, rec); await reload(); }} />
               ))}
             </ol>
             {list.length === 0 && <p className="muted">Bu filtrede bulgu yok.</p>}
@@ -89,9 +91,11 @@ export default function EylemlerPage() {
   );
 }
 
-function FindingRow({ f, m, by, onSave }: { f: Finding; m: Membership; by: string; onSave: (rec: NonNullable<Finding["record"]>) => Promise<void> }) {
-  const [mode, setMode] = useState<"none" | "assign" | "close">("none");
+function FindingRow({ f, m, by, byUid, onSave }: { f: Finding; m: Membership; by: string; byUid: string; onSave: (rec: NonNullable<Finding["record"]>) => Promise<void> }) {
+  const [mode, setMode] = useState<"none" | "assign" | "close" | "return">("none");
   const [owner, setOwner] = useState(f.owner ?? "");
+  const [cost, setCost] = useState<CostBand | "">(f.record?.cost ?? "");
+  const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | undefined>();
   const [err, setErr] = useState<string | null>(null);
@@ -123,23 +127,54 @@ function FindingRow({ f, m, by, onSave }: { f: Finding; m: Membership; by: strin
         <dl className={styles.meta}>
           <div><dt>Sorumlu</dt><dd>{f.owner ?? <span className="muted">Atanmadı</span>}</dd></div>
           <div><dt>Son tarih</dt><dd className={`m ${late ? "signal" : ""}`}>{fmtDate(f.dueAt)}{late ? " · gecikti" : ""}</dd></div>
-          <div><dt>Durum</dt><dd>{f.state === "acik" ? "Açık" : f.state === "devam" ? "Devam ediyor" : `Kapandı · ${fmtDate(rec?.closedAt)}`}</dd></div>
+          <div><dt>Durum</dt><dd>{f.state === "acik" ? "Açık" : f.state === "devam" ? "Devam ediyor" : f.state === "dogrulama" ? <span className="signal">Onay bekliyor</span> : `Kapandı · ${fmtDate(rec?.verifiedAt ?? rec?.closedAt)}`}</dd></div>
+          {rec?.cost && <div><dt>Tahmini maliyet</dt><dd>{COST_LABEL[rec.cost]}</dd></div>}
         </dl>
       </div>
 
-      {f.state === "kapandi" && rec && (
+      {(f.state === "kapandi" || f.state === "dogrulama") && rec && (
         <div className={styles.evidence}>
           {rec.evidencePhoto && (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={rec.evidencePhoto} alt="Kapanış kanıtı" />
           )}
-          <p><span className="label">Kanıt · {rec.closedBy}</span><br />{rec.evidenceNote}</p>
+          <p>
+            <span className="label">Kanıt · {rec.closedBy}</span><br />{rec.evidenceNote}
+            {rec.verifiedBy && <><br /><span className="label">Onaylayan · {rec.verifiedBy} · {fmtDate(rec.verifiedAt)}</span></>}
+          </p>
         </div>
       )}
 
-      {f.state !== "kapandi" && (
+      {f.state === "devam" && rec?.returnNote && (
+        <p className={styles.returned}><span className="label">Onaylanmadı, geri gönderildi</span><br />{rec.returnNote}</p>
+      )}
+
+      {f.state === "dogrulama" && rec && (
         <div className={styles.actions}>
-          {allowed(m, "finding.assign") && <button type="button" className="btn" onClick={() => setMode(mode === "assign" ? "none" : "assign")}>Sorumlu ata</button>}
+          {allowed(m, "finding.verify") && rec.closedByUid !== byUid ? (
+            <>
+              <button type="button" className="btn btn-signal" disabled={busy} onClick={() => run(() => onSave(verifyRecord(rec, by, byUid)))}>Yerinde gördüm, onayla</button>
+              <button type="button" className="btn" onClick={() => setMode(mode === "return" ? "none" : "return")}>Yetersiz, geri gönder</button>
+            </>
+          ) : (
+            <span className="muted">Kritik bulgu: kapatan kişi dışında bir yetkilinin ya da değerlendiricinin onayı bekleniyor.</span>
+          )}
+        </div>
+      )}
+
+      {mode === "return" && rec && (
+        <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void run(() => onSave(returnRecord(rec, reason))); }}>
+          <label className={styles.wide}>
+            <span className="label">Neden yetersiz?</span>
+            <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ör. Kapının önündeki dolap hâlâ duruyor." autoFocus />
+          </label>
+          <button type="submit" className="btn btn-ink" disabled={busy}>Geri gönder</button>
+        </form>
+      )}
+
+      {f.state !== "kapandi" && f.state !== "dogrulama" && (
+        <div className={styles.actions}>
+          {allowed(m, "finding.assign") && <button type="button" className="btn" onClick={() => setMode(mode === "assign" ? "none" : "assign")}>Sorumlu ve maliyet</button>}
           {allowed(m, "finding.start") && f.state === "acik" && (
             <button type="button" className="btn" disabled={busy} onClick={() => run(() => onSave({ ...rec, state: "devam", startedAt: new Date().toISOString() }))}>Başladık</button>
           )}
@@ -149,10 +184,17 @@ function FindingRow({ f, m, by, onSave }: { f: Finding; m: Membership; by: strin
       )}
 
       {mode === "assign" && (
-        <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void run(() => onSave({ ...rec, state: rec?.state ?? "acik", owner: owner.trim() || undefined })); }}>
+        <form className={styles.form} onSubmit={(e) => { e.preventDefault(); void run(() => onSave({ ...rec, state: rec?.state ?? "acik", owner: owner.trim() || undefined, cost: cost || undefined })); }}>
           <label>
             <span className="label">Sorumlu kişi</span>
             <input value={owner} onChange={(e) => setOwner(e.target.value)} placeholder="Ör. Teknik işler sorumlusu" autoFocus />
+          </label>
+          <label>
+            <span className="label">Tahmini maliyet</span>
+            <select value={cost} onChange={(e) => setCost(e.target.value as CostBand | "")}>
+              <option value="">Bilinmiyor</option>
+              {(Object.keys(COST_LABEL) as CostBand[]).map((c) => <option key={c} value={c}>{COST_LABEL[c]}</option>)}
+            </select>
           </label>
           <button type="submit" className="btn btn-ink" disabled={busy}>Kaydet</button>
         </form>
@@ -163,7 +205,7 @@ function FindingRow({ f, m, by, onSave }: { f: Finding; m: Membership; by: strin
           className={styles.form}
           onSubmit={(e) => {
             e.preventDefault();
-            void run(() => onSave(closeRecord(rec, by, note, photo)));
+            void run(() => onSave(closeRecord(rec, by, note, photo, new Date(), { byUid, level: f.level })));
           }}
         >
           <label className={styles.wide}>
@@ -187,7 +229,10 @@ function FindingRow({ f, m, by, onSave }: { f: Finding; m: Membership; by: strin
               <img src={photo} alt="Seçilen kanıt fotoğrafı" />
             )}
           </label>
-          <button type="submit" className="btn btn-signal" disabled={busy}>Kapat</button>
+          {NEEDS_VERIFY.includes(f.level) && (
+            <p className={`muted ${styles.wide}`} style={{ margin: 0, fontSize: 13 }}>Kritik bulgu: kapattıktan sonra başka bir yetkili ya da değerlendirici yerinde görüp onaylayınca kesin kapanır.</p>
+          )}
+          <button type="submit" className="btn btn-signal" disabled={busy}>{NEEDS_VERIFY.includes(f.level) ? "Kapat ve onaya gönder" : "Kapat"}</button>
         </form>
       )}
       {err && <p className="signal" role="alert">{err}</p>}

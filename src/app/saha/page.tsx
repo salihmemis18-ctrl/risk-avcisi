@@ -22,6 +22,7 @@ const STATUSES: { id: AnswerStatus; label: string; key?: "ok" | "partial" | "bad
   { id: "kismen", label: "Kısmen", key: "partial", fallback: "Var ama eksik ya da her zaman uygulanmıyor." },
   { id: "uygun_degil", label: "Uygun değil", key: "bad", fallback: "Yok ya da açık bir tehlike var." },
   { id: "kapsam_disi", label: "Bu madde burada geçerli değil", fallback: "Bu kurumda böyle bir şey yok ya da madde buraya uymuyor. Puana girmez." },
+  { id: "kontrol_edilemedi", label: "Şu an kontrol edemedim", fallback: "Oda kilitli, belge yanında yok gibi. Nedenini yaz; madde açık kalır, sonra tekrar bakılır." },
 ];
 
 const SCALE: Scale[] = [1, 2, 3, 4, 5];
@@ -58,7 +59,7 @@ export default function SahaPage() {
     if (!data?.assessment || !key || openedFor.current === key) return;
     openedFor.current = key;
     const answers = data.assessment.answers;
-    const first = items.findIndex((i) => !answers[i.id]);
+    const first = items.findIndex((i) => !answers[i.id] || answers[i.id].status === "kontrol_edilemedi");
     setIndex(first === -1 ? 0 : first);
   }, [data, items]);
 
@@ -118,7 +119,8 @@ export default function SahaPage() {
   const area = AREA_BY_ID[item.area];
   const inArea = items.filter((i) => i.area === item.area);
   const posInArea = inArea.findIndex((i) => i.id === item.id) + 1;
-  const answeredCount = items.filter((i) => assessment.answers[i.id]).length;
+  const answeredCount = items.filter((i) => assessment.answers[i.id] && assessment.answers[i.id].status !== "kontrol_edilemedi").length;
+  const unchecked = status === "kontrol_edilemedi";
   const needsRisk = status === "uygun_degil" || status === "kismen";
   const effL = status === "kismen" ? (Math.max(1, likelihood - 1) as Scale) : likelihood;
   const score = effL * severity;
@@ -267,13 +269,28 @@ export default function SahaPage() {
         </section>
       )}
 
+      {unchecked && (
+        <section className={styles.risk}>
+          <label className="label" htmlFor="neden">Neden kontrol edemedin? (zorunlu)</label>
+          <textarea
+            id="neden"
+            className={styles.note}
+            placeholder="Ör. Kazan dairesi kilitliydi, anahtar teknik sorumluda."
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            rows={2}
+          />
+          <p className={styles.riskIntro}>Bu madde bakılana kadar tarama tamamlanmış sayılmaz; raporda “kontrol edilemeyen maddeler” arasında görünür.</p>
+        </section>
+      )}
+
       <footer className={styles.foot}>
         <span className="label">
           {online ? "Çevrimiçi" : "Çevrimdışı"} · cevaplar cihazda tutulur{online ? "" : ", bağlantı gelince gönderilir"}
         </span>
         <div className={styles.nav}>
           <button type="button" className="btn" disabled={index === 0} onClick={() => setIndex(index - 1)}>Geri</button>
-          <button type="button" className="btn btn-signal" disabled={!status} onClick={saveAndNext}>
+          <button type="button" className="btn btn-signal" disabled={!status || (unchecked && note.trim().length < 5)} onClick={saveAndNext}>
             {index === items.length - 1 ? "Kaydet" : "Kaydet ve sonraki"}
           </button>
         </div>

@@ -9,6 +9,7 @@ export type Action =
   | "finding.assign" // sorumlu atamak
   | "finding.start" // "başladık" demek
   | "finding.close" // kanıtla kapatmak
+  | "finding.verify" // kritik bulgunun kapanışını onaylamak (kapatan kişi dışında)
   | "report.view"
   | "evidence.record" // tatbikat / Nabız testi kaydı
   | "nabiz.start" // olay ya da tatbikat başlatmak, bitirmek
@@ -21,18 +22,18 @@ export type Action =
 
 const TABLE: Record<Role, Action[]> = {
   platform_admin: [
-    "panel.view", "saha.answer", "finding.view", "finding.assign", "finding.start", "finding.close", "report.view",
+    "panel.view", "saha.answer", "finding.view", "finding.assign", "finding.start", "finding.close", "finding.verify", "report.view",
     "evidence.record", "nabiz.start", "nabiz.board", "nabiz.respond", "class.report", "team.manage", "org.manage",
   ],
   org_admin: [
-    "panel.view", "finding.view", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record",
+    "panel.view", "finding.view", "finding.assign", "finding.start", "finding.close", "finding.verify", "report.view", "evidence.record",
     "nabiz.start", "nabiz.board", "nabiz.respond", "class.report", "team.manage", "org.manage",
   ],
   site_admin: [
-    "panel.view", "finding.view", "finding.assign", "finding.start", "finding.close", "report.view", "evidence.record",
+    "panel.view", "finding.view", "finding.assign", "finding.start", "finding.close", "finding.verify", "report.view", "evidence.record",
     "nabiz.start", "nabiz.board", "nabiz.respond", "class.report",
   ],
-  assessor: ["panel.view", "saha.answer", "finding.view", "report.view", "nabiz.respond"],
+  assessor: ["panel.view", "saha.answer", "finding.view", "finding.verify", "report.view", "nabiz.respond"],
   staff: ["panel.view", "finding.view", "finding.start", "nabiz.respond", "class.report"],
   guardian: ["guardian.view", "nabiz.respond"],
 };
