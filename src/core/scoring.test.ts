@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { itemsFor } from "./checklist";
 import { areaScores, certificate, closeRecord, deriveFindings, isOverdue, overallScore, riskLevel, summarize } from "./scoring";
 import { can } from "./permissions";
+import { foldTr, pgaClass } from "./hazards";
 import type { Answer, AnswerStatus, Assessment } from "./types";
 
 const NOW = new Date("2026-12-07T10:00:00Z");
@@ -119,5 +120,20 @@ describe("yetkiler", () => {
     expect(can("assessor", "finding.close")).toBe(false);
     expect(can("site_admin", "finding.close")).toBe(true);
     expect(can("staff", "saha.answer")).toBe(false);
+  });
+});
+
+describe("konum tehlikesi", () => {
+  it("PGA sınıfları", () => {
+    expect(pgaClass(0.45).zone).toBe(1);
+    expect(pgaClass(0.32).label).toBe("Yüksek");
+    expect(pgaClass(0.2).label).toBe("Orta");
+    expect(pgaClass(0.05).zone).toBe(5);
+    expect(() => pgaClass(-1)).toThrow();
+  });
+  it("Türkçe sadeleştirme", () => {
+    expect(foldTr("Kadıköy")).toBe("Kadikoy");
+    expect(foldTr("İstanbul")).toBe("Istanbul");
+    expect(foldTr("Beşiktaş Çağlayan Üsküdar Göztepe")).toBe("Besiktas Caglayan Uskudar Goztepe");
   });
 });

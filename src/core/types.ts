@@ -133,8 +133,23 @@ export interface Site {
   id: string;
   orgId: string;
   name: string;
+  province?: string;
   district?: string;
   headcount?: number;
+  hazards?: SiteHazards;
+}
+
+/** ThinkHazard (GFDRR) seviye kodları. */
+export type HazardLevel = "HIG" | "MED" | "LOW" | "VLO" | "no-data";
+/** Depremi ThinkHazard'dan almıyoruz; resmi kaynak AFAD TDTH. */
+export type HazardCode = "FL" | "UF" | "CF" | "LS" | "TS" | "DG" | "EH" | "WF";
+
+export interface SiteHazards {
+  /** ThinkHazard idari bölge sonucu (CC-BY, GFDRR). */
+  thinkhazard?: { code: number; name: string; levels: Partial<Record<HazardCode, HazardLevel>>; fetchedAt: string };
+  /** AFAD TDTH'den değerlendiricinin girdiği 475 yıllık PGA (g). */
+  pga475?: number;
+  pgaEnteredAt?: string;
 }
 
 

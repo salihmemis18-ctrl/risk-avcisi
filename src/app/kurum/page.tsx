@@ -11,6 +11,7 @@ import Icon from "@/components/Icon";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { Redirect } from "@/components/EmptyOrg";
 import { useSelectedSite } from "@/components/session";
+import HazardCard from "@/components/HazardCard";
 import s from "../app.module.css";
 
 const SEGMENT_LABEL = { okul: "Okul / kolej", kurum: "Kurum / holding", kobi: "KOBİ / işletme", ev: "Ev / aile" } as const;
@@ -118,9 +119,10 @@ function Kurum({ m }: { m: Membership }) {
 
 function SiteRow({ x, orgId, onSaved, onOpen }: { x: Site; orgId: string; onSaved: () => Promise<void>; onOpen: () => void }) {
   const [edit, setEdit] = useState(false);
+  const [hz, setHz] = useState(false);
   const [name, setName] = useState(x.name);
   return (
-    <li className={s.item}>
+    <li className={s.item} style={{ flexWrap: "wrap" }}>
       <span className={s.avatar}><Icon name="building" size={18} /></span>
       {edit ? (
         <form
@@ -139,12 +141,18 @@ function SiteRow({ x, orgId, onSaved, onOpen }: { x: Site; orgId: string; onSave
           <button type="submit" className="btn btn-ink btn-sm">Kaydet</button>
         </form>
       ) : (
-        <span className={s.itemMain}><b>{x.name}</b>{x.district && <span>{x.district}</span>}</span>
+        <span className={s.itemMain}><b>{x.name}</b>{(x.district || x.province) && <span>{[x.district, x.province].filter(Boolean).join(", ")}</span>}</span>
       )}
       <span className={s.itemSide}>
+        <button type="button" className="btn btn-sm" onClick={() => setHz(!hz)}>{hz ? "Tehlikeyi gizle" : "Konum tehlikesi"}</button>
         <button type="button" className="btn btn-sm" onClick={() => setEdit(!edit)}>{edit ? "Vazgeç" : "Adını değiştir"}</button>
         <Link href="/panel" className="btn btn-sm" onClick={onOpen}>Panelde aç</Link>
       </span>
+      {hz && (
+        <div style={{ width: "100%", paddingTop: 12 }}>
+          <HazardCard site={x} orgId={orgId} canEdit onSaved={onSaved} />
+        </div>
+      )}
     </li>
   );
 }

@@ -11,6 +11,7 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, fmtDateLong, useOrgData } from "@/components/useOrgData";
 import styles from "./rapor.module.css";
+import { Levels } from "@/components/HazardCard";
 
 const LEVELS: RiskLevel[] = ["kritik", "yuksek", "orta", "dusuk"];
 const STATE = { acik: "Açık", devam: "Devam", kapandi: "Kapandı" } as const;
@@ -82,6 +83,15 @@ export default function RaporPage() {
                   <li key={l}><span className={`sev ${l}`} />{LEVEL_LABEL[l]}<span className="m">{count(l)}</span></li>
                 ))}
               </ul>
+            </section>
+
+            <section className="section">
+              <h2>Konumun doğal tehlike profili</h2>
+              {site.hazards && (site.hazards.thinkhazard || site.hazards.pga475 !== undefined) ? (
+                <Levels hz={site.hazards} />
+              ) : (
+                <p className="muted">Konum tehlikesi girilmedi. Panelde “Konumu gir” ile eklenebilir.</p>
+              )}
             </section>
 
             <section className="section">

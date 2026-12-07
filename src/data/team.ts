@@ -130,3 +130,18 @@ export async function renameOrg(orgId: string, name: string) {
 export async function renameSite(orgId: string, siteId: string, name: string) {
   await updateDoc(doc(firebase().db, "orgs", orgId, "sites", siteId), { name });
 }
+
+/** Kampüsün konumu ve tehlike profili. */
+export async function saveSiteHazards(
+  orgId: string,
+  siteId: string,
+  p: { province?: string; district?: string; hazards: import("@/core/types").SiteHazards },
+) {
+  const clean = (o: object): Record<string, unknown> =>
+    Object.fromEntries(
+      Object.entries(o)
+        .filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, v && typeof v === "object" && !Array.isArray(v) ? clean(v) : v]),
+    );
+  await updateDoc(doc(firebase().db, "orgs", orgId, "sites", siteId), clean(p));
+}

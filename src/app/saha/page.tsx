@@ -8,6 +8,7 @@ import type { Answer, AnswerStatus, Scale } from "@/core/types";
 import { getRepo } from "@/data";
 import { useSiteData } from "@/components/useSiteData";
 import { shrinkPhoto } from "@/components/photo";
+import { HAZARD_LABEL, LEVEL_TR, pgaClass } from "@/core/hazards";
 import { useSelectedSite } from "@/components/session";
 import { ROLE_LABEL } from "@/core/permissions";
 import { allowed, useAuth } from "@/components/AuthProvider";
@@ -185,6 +186,7 @@ export default function SahaPage() {
       <section className={styles.question}>
         <h1>{item.question}</h1>
         <span className="muted" style={{ fontSize: 12 }}>{item.basis}</span>
+        <HazardHint itemId={item.id} hz={data.site.hazards} />
         <label className={styles.photo}>
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -272,4 +274,19 @@ function Stepper({ label, value, onChange }: { label: string; value: Scale; onCh
       </div>
     </div>
   );
+}
+
+/** İlgili maddede kampüsün konum tehlikesini hatırlatır (değerlendirici kararını verir). */
+function HazardHint({ itemId, hz }: { itemId: string; hz?: import("@/core/types").SiteHazards }) {
+  if (!hz) return null;
+  const th = hz.thinkhazard?.levels ?? {};
+  const parts: string[] = [];
+  if ((itemId === "cevre.03" || itemId === "afet.05") && th.FL) parts.push(`${HAZARD_LABEL.FL}: ${LEVEL_TR[th.FL]}`);
+  if (itemId === "cevre.03" && th.UF) parts.push(`${HAZARD_LABEL.UF}: ${LEVEL_TR[th.UF]}`);
+  if (itemId === "cevre.03" && th.LS) parts.push(`${HAZARD_LABEL.LS}: ${LEVEL_TR[th.LS]}`);
+  if ((itemId === "bina.01" || itemId === "bina.02" || itemId === "afet.01") && hz.pga475 !== undefined)
+    parts.push(`Deprem (TDTH): ${pgaClass(hz.pga475).label}, ${hz.pga475.toFixed(2)} g`);
+  if (itemId === "yangin.06" && th.WF) parts.push(`${HAZARD_LABEL.WF}: ${LEVEL_TR[th.WF]}`);
+  if (parts.length === 0) return null;
+  return <span className={styles.hint}>Konum bilgisi · {parts.join(" · ")}</span>;
 }

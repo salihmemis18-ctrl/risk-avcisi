@@ -12,6 +12,9 @@ const FEATURES = [
   { icon: "pulse", t: "Nabız", d: "Deprem anında tek tuş: Güvendeyim, yardım lazım, mahsur kaldım. Kim nerede, dakikasında bilinir." },
   { icon: "bell", t: "Veli bildirimi", d: "Çocuğunuz güvende mi, nereden teslim alacaksınız? Okulu aramadan öğrenirsiniz." },
   { icon: "badge", t: "Belge", d: "Temel, İleri, Örnek. Açık kritik bulgu varken hiçbir belge verilmez." },
+  { icon: "map", t: "Konum tehlikesi", d: "Kampüsün ilçesinden taşkın, heyelan, yangın riski kendiliğinden gelir; deprem için AFAD haritasındaki ivme değeri işlenir." },
+  { icon: "team", t: "Ekip ve roller", d: "Müdür, değerlendirici, öğretmen, veli. Herkes yalnızca kendi işini ve kendi kampüsünü görür." },
+  { icon: "lock", t: "KVKK ve güvenlik", d: "Kurumlar birbirinin verisini göremez. Öğrenci adı tutulmaz; veli yalnızca sınıfının durumunu görür." },
 ];
 
 const AUDIENCES = [
@@ -38,6 +41,9 @@ function Icon({ name }: { name: string }) {
       {name === "pulse" && <path {...p} d="M3 12h4l2-5 4 10 2-5h6" />}
       {name === "bell" && <><path {...p} d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z" /><path {...p} d="M10 20a2 2 0 0 0 4 0" /></>}
       {name === "badge" && <><circle {...p} cx="12" cy="9" r="5" /><path {...p} d="m9 13-1.5 7L12 18l4.5 2L15 13" /></>}
+      {name === "map" && <><path {...p} d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path {...p} d="M9 4v14M15 6v14" /></>}
+      {name === "team" && <><circle {...p} cx="9" cy="9" r="3" /><circle {...p} cx="17" cy="10" r="2.3" /><path {...p} d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 19a4 4 0 0 1 6.5-3" /></>}
+      {name === "lock" && <><rect {...p} x="5" y="11" width="14" height="9" rx="2" /><path {...p} d="M8 11V8a4 4 0 0 1 8 0v3" /></>}
     </svg>
   );
 }
@@ -82,6 +88,28 @@ export default function Home() {
           ))}
         </div>
       </div>
+
+      <section className={s.section}>
+        <p className={s.eyebrow} data-reveal>Neden şimdi</p>
+        <h2 data-reveal>Depremi durduramayız.<br />Kilitli kapıyı bugün açabiliriz.</h2>
+        <div className={s.stats}>
+          <div data-reveal>
+            <strong>53.537</strong>
+            <p>6 Şubat 2023 depremlerinde hayatını kaybeden vatandaşımız.</p>
+            <span>Kaynak: İçişleri Bakanlığı açıklaması, Şubat 2024</span>
+          </div>
+          <div data-reveal>
+            <strong>1.295</strong>
+            <p>Depremden etkilenen 11 ilde kullanılamaz hâle gelen okul.</p>
+            <span>Kaynak: MEB, “Asrın Gayreti: Maarifin İyileştirici Gücü” raporu, 2026</span>
+          </div>
+          <div data-reveal>
+            <strong>485</strong>
+            <p>Türkiye Deprem Tehlike Haritası’ndaki diri fay segmenti. Deprem beklenmeyen bölge yok denecek kadar az.</p>
+            <span>Kaynak: AFAD, Türkiye Deprem Tehlike Haritası</span>
+          </div>
+        </div>
+      </section>
 
       <section className={s.section}>
         <p className={s.eyebrow} data-reveal>Tek platform</p>

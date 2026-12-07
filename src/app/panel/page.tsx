@@ -12,6 +12,7 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./panel.module.css";
+import HazardCard from "@/components/HazardCard";
 
 const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", kapandi: "Kapandı" } as const;
 
@@ -58,6 +59,8 @@ export default function PanelPage() {
               <div><span className="label">Geciken eylem</span><strong className={`m ${late.length ? "signal" : ""}`}>{late.length}</strong></div>
               <div><span className="label">Belge</span><strong>{CERT_LABEL[s.cert.level]}</strong></div>
             </section>
+
+            <HazardCard site={row.site} orgId={org.id} canEdit={allowed(m, "org.manage")} onSaved={reload} compact />
 
             <section className="section">
               <h2 className={styles.h2}>{t.Sites}</h2>
