@@ -1,0 +1,136 @@
+// Risk Avcısı — çekirdek tipler.
+// Bu dosya hiçbir altyapıya (Firebase, tarayıcı) bağlı değildir.
+
+/** Kurum türü: aynı yöntem, farklı kapsam. */
+export type SegmentId = "okul" | "kurum" | "kobi" | "ev";
+
+/** Kullanıcı rolleri. Yetkiler firestore.rules ile aynı tutulur. */
+export type Role =
+  | "platform_admin" // Risk Avcısı ekibi
+  | "org_admin" // genel müdür, holding güvenlik müdürü
+  | "site_admin" // kampüs / şube müdürü
+  | "assessor" // değerlendirici (saha taraması yapar)
+  | "staff" // öğretmen, çalışan
+  | "guardian"; // veli
+
+export type AreaId =
+  | "cevre"
+  | "bina"
+  | "erisim"
+  | "yangin"
+  | "afet"
+  | "acil"
+  | "teknik"
+  | "koruma"
+  | "siber"
+  | "saglik";
+
+export interface Area {
+  id: AreaId;
+  no: number;
+  name: string;
+  /** Genel puandaki ağırlık. Varsayılan 1. */
+  weight: number;
+  /** Hangi segmentlerde değerlendirilir. */
+  segments: SegmentId[];
+}
+
+/** 1 = çok düşük … 5 = çok yüksek */
+export type Scale = 1 | 2 | 3 | 4 | 5;
+
+export interface ChecklistItem {
+  id: string; // ör. "yangin.04"
+  area: AreaId;
+  question: string;
+  /** Dayanak: yönetmelik, rehber, standart. */
+  basis: string;
+  /** "Uygun değil" denirse önerilen olasılık ve şiddet. Değerlendirici değiştirebilir. */
+  defaultLikelihood: Scale;
+  defaultSeverity: Scale;
+  segments: SegmentId[];
+}
+
+/** Uygun 2 · Kısmen 1 · Uygun değil 0 · Kapsam dışı (puana girmez) */
+export type AnswerStatus = "uygun" | "kismen" | "uygun_degil" | "kapsam_disi";
+
+export interface Answer {
+  itemId: string;
+  status: AnswerStatus;
+  likelihood?: Scale;
+  severity?: Scale;
+  note?: string;
+  photoIds?: string[];
+  answeredAt: string; // ISO
+  answeredBy: string; // kullanıcı id
+}
+
+export type RiskLevel = "kritik" | "yuksek" | "orta" | "dusuk";
+
+export type FindingState = "acik" | "devam" | "kapandi";
+
+export interface Finding {
+  id: string;
+  itemId: string;
+  area: AreaId;
+  title: string;
+  level: RiskLevel;
+  score: number; // olasılık × şiddet
+  dueDays: number | null;
+  openedAt: string;
+  dueAt: string | null;
+  state: FindingState;
+  owner?: string;
+  closedAt?: string;
+  /** Kapanış kanıtı (fotoğraf, belge). Kanıtsız kapanış kabul edilmez. */
+  evidenceIds?: string[];
+  /** Değerlendiricinin sorduğu soru (bulgu cümlesi `title`'dadır). */
+  question: string;
+  /** Kayıtlı takip bilgisi (sorumlu, kanıt). */
+  record?: FindingRecord;
+}
+
+/** Bulgunun takip kaydı. Kampüs başına, madde id'si ile saklanır. */
+export interface FindingRecord {
+  state: FindingState;
+  owner?: string;
+  startedAt?: string;
+  closedAt?: string;
+  closedBy?: string;
+  /** Kapanışta zorunlu: ne yapıldı? */
+  evidenceNote?: string;
+  /** Kapanış fotoğrafı. Demoda küçük JPEG (data URL), canlıda Storage yolu. */
+  evidencePhoto?: string;
+}
+
+export type CertificateLevel = "yok" | "temel" | "ileri" | "ornek";
+
+export interface Assessment {
+  id: string;
+  orgId: string;
+  siteId: string;
+  segment: SegmentId;
+  assessorId: string;
+  startedAt: string;
+  completedAt?: string;
+  answers: Record<string, Answer>;
+}
+
+/** Belge seviyesi için puan dışı kanıtlar. */
+export interface SiteEvidence {
+  lastDrillAt?: string; // son tatbikat
+  nabizTestedAt?: string; // Nabız yoklaması en son ne zaman test edildi
+}
+
+export interface Org {
+  id: string;
+  name: string;
+  segment: SegmentId;
+}
+
+export interface Site {
+  id: string;
+  orgId: string;
+  name: string;
+  district?: string;
+  headcount?: number;
+}

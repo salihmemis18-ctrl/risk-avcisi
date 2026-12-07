@@ -1,0 +1,57 @@
+/* Risk Avcısı tasarım dili: kâğıt, mürekkep, tek sinyal rengi. Kart yok, çizgi var. */
+:root {
+  --paper: #f4f2ed;
+  --paper-2: #e6e2d9;
+  --ink: #141414;
+  --signal: #e2541c;
+  --signal-text: #c2410c;
+  --muted: #6b6b6b;
+  --muted-2: #4a4a4a;
+  --rule: #ddd8ce;
+  --rule-2: #cfcac0;
+  --ok: #1f7a4d;
+  --f-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); }
+body { font-family: var(--f-body); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+a { color: var(--ink); }
+a:hover { color: var(--signal-text); }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+.m { font-family: var(--f-mono); font-weight: 500; }
+.muted { color: var(--muted); }
+.signal { color: var(--signal-text); }
+.wordmark { font-family: var(--f-display); font-weight: 700; letter-spacing: -0.02em; text-decoration: none; }
+.wordmark span { color: var(--signal); }
+.label { font-family: var(--f-mono); font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.02em; }
+
+.section { border-top: 1px solid var(--ink); padding-top: 16px; }
+.row { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--rule); }
+
+.btn { min-height: 48px; padding: 0 20px; border: 1px solid var(--rule-2); background: transparent; }
+.btn-ink { border: none; background: var(--ink); color: var(--paper); font-weight: 600; }
+.btn-signal { border: none; background: var(--signal); color: var(--ink); font-weight: 600; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.bar { height: 4px; background: var(--rule); }
+.bar > div { height: 4px; background: var(--ink); }
+.bar.low > div { background: var(--signal-text); }
+
+.sev { display: inline-block; width: 10px; height: 10px; margin-right: 8px; vertical-align: 0; }
+.sev.kritik { background: var(--signal); }
+.sev.yuksek { border: 1.5px solid var(--signal); }
+.sev.orta { border: 1.5px solid var(--muted); }
+.sev.dusuk { border: 1.5px solid var(--rule-2); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-family: var(--f-mono); font-weight: 500; font-size: 12px; color: var(--muted); padding: 8px 12px 8px 0; border-bottom: 1px solid var(--ink); }
+td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr.active td { background: var(--paper-2); }
+td button.linklike { background: none; border: none; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

@@ -1,0 +1,83 @@
+rules_version = '2';
+
+// Risk Avcısı — Firestore güvenlik kuralları.
+// İlke: her okuma ve yazma, kullanıcının o kurumdaki üyelik belgesine bakılarak verilir.
+// Bir kurumun kullanıcısı başka kurumun hiçbir verisini göremez.
+//
+// Roller: org_admin, site_admin, assessor, staff, guardian.
+// platform_admin: Firebase Auth özel alanı (custom claim) ile verilir, belgeyle değil.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function platformAdmin() { return signedIn() && request.auth.token.platform_admin == true; }
+
+    function member(orgId) {
+      return get(/databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid)).data;
+    }
+    function isMember(orgId) {
+      return signedIn() && exists(/databases/$(database)/documents/orgs/$(orgId)/members/$(request.auth.uid));
+    }
+    function hasRole(orgId, roles) {
+      return isMember(orgId) && member(orgId).role in roles;
+    }
+    // Kampüs müdürü ve değerlendirici yalnızca kendi kampüslerini görür; kurum yöneticisi hepsini.
+    function canSeeSite(orgId, siteId) {
+      return hasRole(orgId, ['org_admin'])
+        || (hasRole(orgId, ['site_admin', 'assessor', 'staff']) && siteId in member(orgId).siteIds);
+    }
+
+    match /orgs/{orgId} {
+      allow read: if platformAdmin() || isMember(orgId);
+      allow write: if platformAdmin();
+
+      match /members/{uid} {
+        allow read: if platformAdmin() || hasRole(orgId, ['org_admin']) || (signedIn() && request.auth.uid == uid);
+        allow write: if platformAdmin() || hasRole(orgId, ['org_admin']);
+      }
+
+      match /sites/{siteId} {
+        allow read: if platformAdmin() || canSeeSite(orgId, siteId);
+        allow write: if platformAdmin() || hasRole(orgId, ['org_admin']);
+
+        match /meta/{docId} {
+          allow read: if platformAdmin() || canSeeSite(orgId, siteId);
+          allow write: if platformAdmin() || hasRole(orgId, ['org_admin', 'site_admin']);
+        }
+
+        // Bulgu takibi: müdür ve kurum yöneticisi atar ve kapatır; çalışan yalnızca "devam" diyebilir.
+        // Kapanış kanıt notu olmadan yazılamaz.
+        match /findings/{itemId} {
+          allow read: if platformAdmin() || canSeeSite(orgId, siteId);
+          allow write: if (platformAdmin() || (hasRole(orgId, ['org_admin', 'site_admin']) && canSeeSite(orgId, siteId))
+                           || (hasRole(orgId, ['staff']) && canSeeSite(orgId, siteId) && request.resource.data.state == 'devam'))
+                        && request.resource.data.state in ['acik', 'devam', 'kapandi']
+                        && (request.resource.data.state != 'kapandi'
+                            || (request.resource.data.evidenceNote is string && request.resource.data.evidenceNote.size() >= 10));
+        }
+
+        match /assessments/{aid} {
+          allow read: if platformAdmin() || canSeeSite(orgId, siteId);
+          allow create: if platformAdmin() || (hasRole(orgId, ['assessor']) && canSeeSite(orgId, siteId));
+          // Tamamlanmış değerlendirme değiştirilemez: rapor kanıttır.
+          allow update: if (platformAdmin() || hasRole(orgId, ['assessor']))
+                        && !('completedAt' in resource.data);
+
+          match /answers/{itemId} {
+            allow read: if platformAdmin() || canSeeSite(orgId, siteId);
+            allow write: if (platformAdmin() || (hasRole(orgId, ['assessor']) && canSeeSite(orgId, siteId)))
+                         && !('completedAt' in get(/databases/$(database)/documents/orgs/$(orgId)/sites/$(siteId)/assessments/$(aid)).data)
+                         && request.resource.data.answeredBy == request.auth.uid
+                         && request.resource.data.status in ['uygun', 'kismen', 'uygun_degil', 'kapsam_disi'];
+          }
+        }
+      }
+    }
+
+    // Tanımlanmamış her yol kapalı.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

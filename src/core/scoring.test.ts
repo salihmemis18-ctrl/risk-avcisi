@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { itemsFor } from "./checklist";
+import { areaScores, certificate, closeRecord, deriveFindings, isOverdue, overallScore, riskLevel, summarize } from "./scoring";
+import { can } from "./permissions";
+import type { Answer, AnswerStatus, Assessment } from "./types";
+
+const NOW = new Date("2026-12-07T10:00:00Z");
+
+function make(fill: (id: string) => AnswerStatus | null): Assessment {
+  const answers: Record<string, Answer> = {};
+  for (const item of itemsFor("okul")) {
+    const status = fill(item.id);
+    if (status) answers[item.id] = { itemId: item.id, status, answeredAt: NOW.toISOString(), answeredBy: "t" };
+  }
+  return { id: "a1", orgId: "o", siteId: "s", segment: "okul", assessorId: "t", startedAt: NOW.toISOString(), answers };
+}
+
+describe("risk seviyesi", () => {
+  it("sınırlar doğru", () => {
+    expect(riskLevel(25)).toEqual({ level: "kritik", dueDays: 7 });
+    expect(riskLevel(15).level).toBe("kritik");
+    expect(riskLevel(14)).toEqual({ level: "yuksek", dueDays: 30 });
+    expect(riskLevel(10).level).toBe("yuksek");
+    expect(riskLevel(9)).toEqual({ level: "orta", dueDays: 90 });
+    expect(riskLevel(5).level).toBe("orta");
+    expect(riskLevel(4)).toEqual({ level: "dusuk", dueDays: null });
+  });
+});
+
+describe("puanlama", () => {
+  it("hepsi uygun → 100", () => {
+    const a = make(() => "uygun");
+    expect(overallScore(areaScores(a))).toBe(100);
+  });
+  it("hepsi kısmen → 50", () => {
+    expect(overallScore(areaScores(make(() => "kismen")))).toBe(50);
+  });
+  it("kapsam dışı puanı düşürmez", () => {
+    const a = make((id) => (id.startsWith("yangin") ? "kapsam_disi" : "uygun"));
+    const y = areaScores(a).find((s) => s.area === "yangin")!;
+    expect(y.score).toBeNull();
+    expect(overallScore(areaScores(a))).toBe(100);
+  });
+  it("boş değerlendirme → null", () => {
+    expect(overallScore(areaScores(make(() => null)))).toBeNull();
+  });
+});
+
+describe("bulgular", () => {
+  it("kilitli acil çıkış kritik ve 7 gün", () => {
+    const a = make((id) => (id === "yangin.04" ? "uygun_degil" : "uygun"));
+    const f = deriveFindings(a);
+    expect(f).toHaveLength(1);
+    expect(f[0].score).toBe(20);
+    expect(f[0].level).toBe("kritik");
+    expect(f[0].dueAt).toBe(new Date(NOW.getTime() + 7 * 86_400_000).toISOString());
+  });
+  it("kısmen cevapta olasılık bir kademe düşer", () => {
+    const a = make((id) => (id === "yangin.04" ? "kismen" : "uygun"));
+    expect(deriveFindings(a)[0].score).toBe(15);
+  });
+});
+
+describe("belge", () => {
+  const drill = { lastDrillAt: "2026-05-01T00:00:00Z", nabizTestedAt: "2026-06-01T00:00:00Z" };
+
+  it("açık kritik varken belge yok", () => {
+    const a = make((id) => (id === "yangin.04" ? "uygun_degil" : "uygun"));
+    const s = summarize(a, drill, NOW);
+    expect(s.overall).toBeGreaterThan(90);
+    expect(s.cert.level).toBe("yok");
+    expect(s.cert.missing[0]).toContain("kritik");
+  });
+  it("tam puan + tatbikat + Nabız → Örnek", () => {
+    expect(summarize(make(() => "uygun"), drill, NOW).cert.level).toBe("ornek");
+  });
+  it("tatbikat yoksa en fazla Temel", () => {
+    expect(summarize(make(() => "uygun"), {}, NOW).cert.level).toBe("temel");
+  });
+  it("12 aydan eski tatbikat sayılmaz", () => {
+    const r = summarize(make(() => "uygun"), { lastDrillAt: "2025-01-01T00:00:00Z" }, NOW);
+    expect(r.cert.level).toBe("temel");
+  });
+  it("60 altı → belge yok", () => {
+    const scores = areaScores(make(() => "kismen"));
+    expect(certificate(50, scores, [], drill, NOW).level).toBe("yok");
+  });
+});
+
+describe("bulgu takibi", () => {
+  const drill = { lastDrillAt: "2026-05-01T00:00:00Z", nabizTestedAt: "2026-06-01T00:00:00Z" };
+  const a = () => make((id) => (id === "yangin.04" ? "uygun_degil" : "uygun"));
+
+  it("bulgu rapor dilinde yazılır", () => {
+    expect(deriveFindings(a())[0].title).toBe("Acil çıkış kapıları kilitli ya da önleri kapalı");
+  });
+  it("kanıtla kapanan kritik belgeyi açar", () => {
+    const rec = closeRecord(undefined, "u1", "Zincir söküldü, kapı panik bar ile değiştirildi.", undefined, NOW);
+    const s = summarize(a(), drill, NOW, { "yangin.04": rec });
+    expect(s.findings[0].state).toBe("kapandi");
+    expect(s.cert.level).toBe("ornek");
+  });
+  it("devam eden kritik hâlâ belgeyi engeller", () => {
+    const s = summarize(a(), drill, NOW, { "yangin.04": { state: "devam" } });
+    expect(s.cert.level).toBe("yok");
+  });
+  it("kanıtsız kapanış reddedilir", () => {
+    expect(() => closeRecord(undefined, "u1", "tamam")).toThrow();
+  });
+  it("gecikme hesabı", () => {
+    const f = deriveFindings(a())[0];
+    expect(isOverdue(f, new Date(NOW.getTime() + 8 * 86_400_000))).toBe(true);
+    expect(isOverdue(f, new Date(NOW.getTime() + 6 * 86_400_000))).toBe(false);
+  });
+});
+
+describe("yetkiler", () => {
+  it("değerlendirici kapatamaz, müdür kapatır", () => {
+    expect(can("assessor", "finding.close")).toBe(false);
+    expect(can("site_admin", "finding.close")).toBe(true);
+    expect(can("staff", "saha.answer")).toBe(false);
+  });
+});
