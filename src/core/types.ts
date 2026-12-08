@@ -67,6 +67,8 @@ export interface Answer {
   photo?: string;
   answeredAt: string; // ISO
   answeredBy: string; // kullanıcı id
+  /** Bir risk bildiriminden bulguya çevrildiyse bildirimin id'si. */
+  fromReport?: string;
 }
 
 export type RiskLevel = "kritik" | "yuksek" | "orta" | "dusuk";
@@ -151,6 +153,8 @@ export interface Site {
   district?: string;
   headcount?: number;
   hazards?: SiteHazards;
+  /** QR afişinin geçerli anahtarı. */
+  reportToken?: string;
 }
 
 /** ThinkHazard (GFDRR) seviye kodları. */
@@ -206,4 +210,39 @@ export interface ClassReport {
   pickup?: string;
   teacher: string;
   at: string;
+}
+
+/** "Bir risk gördüm": çalışanın ya da QR okutan herkesin bildirdiği risk. */
+export type ReportState = "yeni" | "bulgu" | "cozuldu" | "risk_degil";
+
+export interface RiskReport {
+  id: string;
+  orgId: string;
+  siteId: string;
+  /** Nerede: kat, oda, koridor. */
+  place: string;
+  text: string;
+  area?: AreaId;
+  photo?: string;
+  /** Giriş yapmış bildirende dolu; QR ile adsız bildirimde boş. */
+  reporterUid?: string;
+  reporterName?: string;
+  via: "uygulama" | "qr";
+  createdAt: string;
+  state: ReportState;
+  handledBy?: string;
+  handledAt?: string;
+  handleNote?: string;
+  /** Bulguya çevrildiyse bağlandığı kontrol maddesi. */
+  itemId?: string;
+}
+
+/** QR afişinin herkese açık kartı: anahtarı bilen, o yer için bildirim yapabilir. */
+export interface QrCard {
+  token: string;
+  orgId: string;
+  siteId: string;
+  orgName: string;
+  siteName: string;
+  segment: SegmentId;
 }

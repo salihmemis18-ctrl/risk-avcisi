@@ -252,6 +252,11 @@ export async function deleteOrgCompletely(orgId: string): Promise<void> {
     await delAll(["orgs", orgId, "nabiz", ev.id, "classes"]);
     await deleteDoc(ev.ref);
   }
+  await delAll(["orgs", orgId, "reports"]);
+  for (const site of sites.docs) {
+    const tk = site.data().reportToken as string | undefined;
+    if (tk) await deleteDoc(doc(db, "qr", tk)).catch(() => undefined);
+  }
   await delAll(["orgs", orgId, "log"]);
   const invites = await getDocs(query(collection(db, "invites"), where("orgId", "==", orgId)));
   for (const i of invites.docs) await deleteDoc(i.ref);

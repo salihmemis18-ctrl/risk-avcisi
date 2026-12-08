@@ -1,0 +1,31 @@
+.wrap { display: flex; flex-direction: column; gap: 24px; max-width: 900px; }
+.controls h1 { font-family: var(--f-display); font-size: clamp(28px, 4vw, 40px); margin: 6px 0; line-height: 1; letter-spacing: -0.03em; }
+.controls p { margin: 0; max-width: 64ch; line-height: 1.55; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.row select { min-width: 220px; flex: 1 1 220px; max-width: 360px; }
+.url { font-size: 12.5px; color: var(--muted); margin-top: 10px !important; overflow-wrap: anywhere; }
+.poster { background: #f4f2ed; color: #0b0b0b; border-radius: 18px; padding: 48px 44px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; max-width: 620px; }
+.brand { font-family: var(--f-display); font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+.brand i { color: #e2541c; font-style: normal; }
+.poster h2 { font-family: var(--f-display); font-size: 56px; line-height: 0.98; letter-spacing: -0.04em; margin: 10px 0 0; }
+.lead { font-size: 20px; margin: 0; }
+.qr { width: 320px; height: 320px; display: grid; place-items: center; background: #fff; border-radius: 16px; padding: 14px; border: 3px solid #e2541c; }
+.qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.examples { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; text-align: left; font-size: 15px; }
+.examples li::before { content: "→ "; color: #e2541c; font-weight: 700; }
+.place { margin: 8px 0 0; font-weight: 600; font-size: 16px; }
+.small { margin: 0; font-size: 13px; color: #555; }
+@media (max-width: 560px) {
+  .poster { padding: 32px 20px; }
+  .poster h2 { font-size: 40px; }
+  .qr { width: 240px; height: 240px; }
+  .examples { grid-template-columns: 1fr; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  .wrap { max-width: none; }
+  .poster { max-width: none; width: 100%; min-height: 260mm; justify-content: center; border-radius: 0; background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .poster h2 { font-size: 64px; }
+  .qr { width: 110mm; height: 110mm; }
+  .examples { font-size: 17px; }
+}

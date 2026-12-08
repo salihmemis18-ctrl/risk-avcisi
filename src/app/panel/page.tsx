@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AREA_BY_ID, areaName } from "@/core/checklist";
 import { TERMS } from "@/core/terms";
@@ -133,6 +134,7 @@ export default function PanelPage() {
                   <Link href="/eylemler">Eylemlere git →</Link>
                 </span>
               </div>
+              <NewReports m={m} />
               {(() => {
                 const waiting = open.filter((f) => f.state === "dogrulama").length;
                 const quick = open.filter((f) => f.record?.cost === "dusuk" && f.state !== "dogrulama").length;
@@ -169,5 +171,24 @@ export default function PanelPage() {
         );
       }}
     </Shell>
+  );
+}
+
+/** Değerlendirilmeyi bekleyen "Bir risk gördüm" bildirimleri. */
+function NewReports({ m }: { m: import("@/data/firebase-repo").Membership }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!allowed(m, "risk.triage")) return;
+    void import("@/data/reports").then(({ listReports }) =>
+      listReports(m.orgId, m.role === "org_admin" ? undefined : m.siteIds)
+        .then((l) => setN(l.filter((r) => r.state === "yeni").length))
+        .catch(() => undefined),
+    );
+  }, [m]);
+  if (!n) return null;
+  return (
+    <p className={styles.quick}>
+      <span><b className="m">{n}</b> yeni risk bildirimi değerlendirilmeyi bekliyor. <Link href="/bildir">Bildirimlere git →</Link></span>
+    </p>
   );
 }

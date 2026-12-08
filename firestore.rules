@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Risk Avcısı — Firestore güvenlik kuralları (v0.7)
+// Risk Avcısı — Firestore güvenlik kuralları (v0.8)
 // İlke: her okuma ve yazma, kullanıcının o kurumdaki üyelik belgesine bakılarak verilir.
 // Bir kurumun kullanıcısı başka kurumun hiçbir verisini göremez. Kimse kendi rolünü yükseltemez.
 
@@ -139,12 +139,51 @@ service cloud.firestore {
                          && request.resource.data.itemId == itemId
                          && request.resource.data.status in ['uygun', 'kismen', 'uygun_degil', 'kapsam_disi', 'kontrol_edilemedi']
                          && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 600000);
+            // Gelen risk bildirimini bulguya çeviren yönetici, maddeyi yalnızca kötüleştirebilir (iyileştiremez).
+            allow create, update: if canManageSite(orgId, siteId)
+                         && !('completedAt' in get(/databases/$(database)/documents/orgs/$(orgId)/sites/$(siteId)/assessments/$(aid)).data)
+                         && request.resource.data.answeredBy == uid()
+                         && request.resource.data.itemId == itemId
+                         && request.resource.data.fromReport is string
+                         && request.resource.data.status in ['kismen', 'uygun_degil']
+                         && (!('photo' in request.resource.data) || request.resource.data.photo.size() < 600000);
             allow delete: if isOwner(orgId);
           }
         }
       }
 
       // ---- Nabız ----
+      // "Bir risk gördüm": üye uygulamadan, herkes geçerli bir QR anahtarıyla bildirebilir.
+      match /reports/{rid} {
+        function validReport(d) {
+          return d.place is string && d.place.size() >= 2 && d.place.size() <= 120
+              && d.text is string && d.text.size() >= 5 && d.text.size() <= 600
+              && d.state == 'yeni'
+              && (!('photo' in d) || (d.photo is string && d.photo.size() < 400000))
+              && d.keys().hasOnly(['siteId', 'place', 'text', 'area', 'photo', 'reporterUid', 'reporterName', 'via', 'token', 'state', 'createdAt']);
+        }
+        function qrOk(d) {
+          return d.token is string
+              && exists(/databases/$(database)/documents/qr/$(d.token))
+              && get(/databases/$(database)/documents/qr/$(d.token)).data.orgId == orgId
+              && get(/databases/$(database)/documents/qr/$(d.token)).data.siteId == d.siteId;
+        }
+        allow read: if canManageSite(orgId, resource.data.siteId)
+                    || (signedIn() && resource.data.get('reporterUid', '') == uid());
+        allow create: if validReport(request.resource.data) && (
+                         (request.resource.data.via == 'uygulama'
+                           && isMember(orgId) && canSeeSite(orgId, request.resource.data.siteId)
+                           && request.resource.data.reporterUid == uid()
+                           && !('token' in request.resource.data))
+                         || (request.resource.data.via == 'qr' && qrOk(request.resource.data)
+                           && (!signedIn() || !('reporterUid' in request.resource.data) || request.resource.data.reporterUid == uid()))
+                       );
+        allow update: if canManageSite(orgId, resource.data.siteId)
+                      && request.resource.data.state in ['bulgu', 'cozuldu', 'risk_degil']
+                      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state', 'handledBy', 'handledAt', 'handleNote', 'itemId']);
+        allow delete: if isOwner(orgId);
+      }
+
       // İşlem kaydı: yalnızca eklenir. Kimse değiştiremez; yalnızca kurucu, kurumu tamamen silerken siler.
       match /log/{lid} {
         allow read: if admin(orgId);
@@ -196,6 +235,15 @@ service cloud.firestore {
     }
 
     // ---- Tanıtım sitesi pilot başvuruları: herkes gönderebilir, kimse okuyamaz (konsoldan okunur) ----
+    // QR afiş kartları: anahtarı bilen okuyabilir (liste yok); yalnızca kurum yöneticisi yazar.
+    match /qr/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if admin(request.resource.data.orgId)
+                            && request.resource.data.keys().hasOnly(['orgId', 'siteId', 'orgName', 'siteName', 'segment']);
+      allow delete: if admin(resource.data.orgId);
+    }
+
     match /basvurular/{id} {
       allow create: if request.resource.data.keys().hasOnly(['ad', 'kurum', 'tur', 'telefon', 'eposta', 'not', 'createdAt'])
                     && request.resource.data.ad is string && request.resource.data.ad.size() >= 2 && request.resource.data.ad.size() <= 120

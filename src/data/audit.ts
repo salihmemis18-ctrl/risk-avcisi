@@ -10,7 +10,7 @@ export type AuditAction =
   | "cevap" | "bulgu.ata" | "bulgu.basla" | "bulgu.kapat" | "bulgu.onaya" | "bulgu.onay" | "bulgu.geri"
   | "kanit" | "tarama.yeni" | "nabiz.basla" | "nabiz.bitir"
   | "ekip.davet" | "ekip.davet-iptal" | "ekip.degistir" | "ekip.cikar" | "ekip.katil"
-  | "kurum.ad" | "yer.ad" | "yer.ekle" | "yer.konum";
+  | "kurum.ad" | "yer.ad" | "yer.ekle" | "yer.konum" | "yer.qr" | "bildirim";
 
 export interface AuditEntry {
   id: string;
@@ -113,12 +113,14 @@ export const ACTION_LABEL: Record<AuditAction, string> = {
   "yer.ad": "Ayar",
   "yer.ekle": "Yer ekleme",
   "yer.konum": "Konum tehlikesi",
+  "yer.qr": "QR afişi",
+  bildirim: "Risk bildirimi",
 };
 
 /** İşlem gruplarına göre süzgeç. */
 export const ACTION_GROUPS: { id: string; label: string; actions: AuditAction[] }[] = [
-  { id: "bulgu", label: "Bulgular", actions: ["bulgu.ata", "bulgu.basla", "bulgu.kapat", "bulgu.onaya", "bulgu.onay", "bulgu.geri"] },
+  { id: "bulgu", label: "Bulgular", actions: ["bildirim", "bulgu.ata", "bulgu.basla", "bulgu.kapat", "bulgu.onaya", "bulgu.onay", "bulgu.geri"] },
   { id: "tarama", label: "Tarama", actions: ["cevap", "tarama.yeni", "kanit", "yer.konum"] },
   { id: "nabiz", label: "Nabız", actions: ["nabiz.basla", "nabiz.bitir"] },
-  { id: "ekip", label: "Ekip ve ayarlar", actions: ["ekip.davet", "ekip.davet-iptal", "ekip.degistir", "ekip.cikar", "ekip.katil", "kurum.ad", "yer.ad", "yer.ekle"] },
+  { id: "ekip", label: "Ekip ve ayarlar", actions: ["ekip.davet", "ekip.davet-iptal", "ekip.degistir", "ekip.cikar", "ekip.katil", "kurum.ad", "yer.ad", "yer.ekle", "yer.qr"] },
 ];

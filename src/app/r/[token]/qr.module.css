@@ -1,0 +1,5 @@
+.page { min-height: 100dvh; max-width: 560px; margin: 0 auto; padding: 24px 18px 48px; display: flex; flex-direction: column; gap: 20px; }
+.box { display: flex; flex-direction: column; gap: 14px; }
+.box h1 { font-family: var(--f-display); font-size: clamp(30px, 8vw, 40px); line-height: 1.05; letter-spacing: -0.03em; margin: 0; }
+.box p { margin: 0; line-height: 1.55; }
+.emergency { font-size: 13px; color: var(--signal-text); }

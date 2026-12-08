@@ -146,6 +146,7 @@ function SiteRow({ x, orgId, onSaved, onOpen }: { x: Site; orgId: string; onSave
       <span className={s.itemSide}>
         <button type="button" className="btn btn-sm" onClick={() => setHz(!hz)}>{hz ? "Tehlikeyi gizle" : "Konum tehlikesi"}</button>
         <button type="button" className="btn btn-sm" onClick={() => setEdit(!edit)}>{edit ? "Vazgeç" : "Adını değiştir"}</button>
+        <Link href={`/afis?yer=${x.id}`} className="btn btn-sm">QR afişi</Link>
         <Link href="/panel" className="btn btn-sm" onClick={onOpen}>Panelde aç</Link>
       </span>
       {hz && (
