@@ -11,6 +11,22 @@ function rng(seed: number) {
   };
 }
 
+/** Örnek verideki bulgu yerleri. */
+const ZONES: Record<SegmentId, string[]> = {
+  okul: ["A blok zemin kat", "A blok 1. kat", "B blok", "Spor salonu"],
+  kurum: ["Üretim alanı", "İdari bina", "Depo"],
+  kobi: ["Mutfak", "Salon"],
+  ev: ["Mutfak", "Salon", "Çocuk odası"],
+};
+/** Yeri belli maddeler: mutfak eksiği mutfakta, kazan eksiği kazan dairesinde görünür. */
+const FIXED_ZONE: Record<string, Record<SegmentId, string>> = {
+  "yangin.05": { okul: "Yemekhane", kurum: "Yemekhane", kobi: "Mutfak", ev: "Mutfak" },
+  "teknik.03": { okul: "Kazan dairesi", kurum: "Kazan dairesi", kobi: "Mutfak", ev: "Mutfak" },
+  "teknik.01": { okul: "Kazan dairesi", kurum: "Üretim alanı", kobi: "Mutfak", ev: "Salon" },
+};
+/** Yeri anlamlı olan alanlar (çevre, siber gibi alanlar bina geneli). */
+const ZONED = new Set(["bina", "yangin", "afet", "teknik", "saglik"]);
+
 export function seedAnswers(
   segment: SegmentId,
   seed: number,
@@ -27,9 +43,12 @@ export function seedAnswers(
     const x = r();
     let status: AnswerStatus = x < quality ? "uygun" : x < quality + 0.15 ? "kismen" : "uygun_degil";
     if (r() < 0.04) status = "kapsam_disi";
+    const zones = ZONES[segment];
+    const weak = status === "kismen" || status === "uygun_degil";
     answers[item.id] = {
       itemId: item.id,
       status,
+      ...(weak && ZONED.has(item.area) ? { zone: FIXED_ZONE[item.id]?.[segment] ?? zones[(i * 7 + seed) % zones.length] } : {}),
       answeredAt: new Date(start.getTime() + i * 6 * 60_000).toISOString(),
       answeredBy,
     };

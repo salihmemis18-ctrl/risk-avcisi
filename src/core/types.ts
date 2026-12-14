@@ -69,6 +69,8 @@ export interface Answer {
   answeredBy: string; // kullanıcı id
   /** Bir risk bildiriminden bulguya çevrildiyse bildirimin id'si. */
   fromReport?: string;
+  /** Bulgunun yeri: blok, kat, oda (ör. "B blok 2. kat"). SİPER aynı yerdeki bulguları birlikte okur. */
+  zone?: string;
 }
 
 export type RiskLevel = "kritik" | "yuksek" | "orta" | "dusuk";
@@ -94,6 +96,9 @@ export interface Finding {
   evidenceIds?: string[];
   /** Değerlendiricinin sorduğu soru (bulgu cümlesi `title`'dadır). */
   question: string;
+  /** Sahada girilen yer bilgisi. */
+  zone?: string;
+  note?: string;
   /** Kayıtlı takip bilgisi (sorumlu, kanıt). */
   record?: FindingRecord;
 }

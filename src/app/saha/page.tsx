@@ -71,6 +71,7 @@ export default function SahaPage() {
   const [likelihood, setLikelihood] = useState<Scale>(3);
   const [severity, setSeverity] = useState<Scale>(3);
   const [note, setNote] = useState("");
+  const [zone, setZone] = useState("");
   const [photo, setPhoto] = useState<string | undefined>();
 
   // Madde değişince taslağı kayıtlı cevaptan ya da varsayılandan doldur.
@@ -80,6 +81,7 @@ export default function SahaPage() {
     setLikelihood(saved?.likelihood ?? item.defaultLikelihood);
     setSeverity(saved?.severity ?? item.defaultSeverity);
     setNote(saved?.note ?? "");
+    setZone(saved?.zone ?? "");
     setPhoto(saved?.photo);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
@@ -135,6 +137,7 @@ export default function SahaPage() {
       status,
       ...(needsRisk ? { likelihood, severity } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(needsRisk && zone.trim() ? { zone: zone.trim().slice(0, 60) } : {}),
       ...(photo ? { photo } : {}),
       answeredAt: new Date().toISOString(),
       answeredBy: m.uid,
@@ -261,9 +264,23 @@ export default function SahaPage() {
               {LEVEL_LABEL[risk.level].toLocaleUpperCase("tr")}{risk.dueDays ? ` · ${risk.dueDays} GÜN` : ""}
             </span>
           </div>
+          <label className="label" htmlFor="yer">Nerede? (blok, kat, oda)</label>
+          <input
+            id="yer"
+            className={styles.note}
+            list="yerler"
+            placeholder="Ör. B blok 2. kat · bina genelindeyse boş bırak"
+            value={zone}
+            onChange={(e) => setZone(e.target.value)}
+            maxLength={60}
+          />
+          <datalist id="yerler">
+            {[...new Set(Object.values(assessment.answers).map((a) => a.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}
+          </datalist>
+          <p className={styles.riskIntro} style={{ marginTop: -4 }}>Aynı yerdeki eksikleri SİPER birlikte okur: kilitli çıkış ile yanmayan acil aydınlatma aynı koridordaysa tehlike büyür.</p>
           <textarea
             className={styles.note}
-            placeholder="Not: ne gördün, nerede? (ör. 2. kat B koridoru, dolap duvara bağlı değil)"
+            placeholder="Not: ne gördün? (ör. dolap duvara bağlı değil)"
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={2}

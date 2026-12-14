@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { AREA_BY_ID, areaName } from "@/core/checklist";
 import { closeRecord, COST_LABEL, isOverdue, LEVEL_LABEL, NEEDS_VERIFY, returnRecord, verifyRecord } from "@/core/scoring";
@@ -13,6 +14,7 @@ import { shrinkPhoto } from "@/components/photo";
 import { DEMO_USER, useSelectedSite } from "@/components/session";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
+import { analyzeChains, chainsOf, type ChainDef } from "@/core/siper";
 import styles from "./eylemler.module.css";
 import { TERMS } from "@/core/terms";
 
@@ -56,6 +58,8 @@ export default function EylemlerPage() {
           filter === "acik" ? f.state !== "kapandi" : filter === "onay" ? f.state === "dogrulama" : filter === "geciken" ? isOverdue(f) : filter === "kapandi" ? f.state === "kapandi" : true,
         );
         const ref = { orgId: org.id, siteId: row.site.id };
+        const answered = new Set(Object.values(row.assessment.answers).filter((a) => a.status !== "kontrol_edilemedi").map((a) => a.itemId));
+        const links = chainsOf(analyzeChains(m.segment, all, answered));
 
         return (
           <>
@@ -81,7 +85,7 @@ export default function EylemlerPage() {
 
             <ol className={styles.list}>
               {list.map((f) => (
-                <FindingRow key={f.id} f={f} m={m} by={demo ? DEMO_USER[m.role] : m.name} byUid={demo ? `demo-${m.role}` : m.uid} onSave={async (rec) => { await getRepo().setFindingRecord(ref, f.itemId, rec); await reload(); }} />
+                <FindingRow key={f.id} f={f} m={m} chains={links.get(f.itemId)} by={demo ? DEMO_USER[m.role] : m.name} byUid={demo ? `demo-${m.role}` : m.uid} onSave={async (rec) => { await getRepo().setFindingRecord(ref, f.itemId, rec); await reload(); }} />
               ))}
             </ol>
             {list.length === 0 && <p className="muted">Bu filtrede bulgu yok.</p>}
@@ -92,7 +96,7 @@ export default function EylemlerPage() {
   );
 }
 
-function FindingRow({ f, m, by, byUid, onSave }: { f: Finding; m: Membership; by: string; byUid: string; onSave: (rec: NonNullable<Finding["record"]>) => Promise<void> }) {
+function FindingRow({ f, m, chains, by, byUid, onSave }: { f: Finding; m: Membership; chains?: ChainDef[]; by: string; byUid: string; onSave: (rec: NonNullable<Finding["record"]>) => Promise<void> }) {
   const [mode, setMode] = useState<"none" | "assign" | "close" | "return">("none");
   const [owner, setOwner] = useState(f.owner ?? "");
   const [cost, setCost] = useState<CostBand | "">(f.record?.cost ?? "");
@@ -123,7 +127,12 @@ function FindingRow({ f, m, by, byUid, onSave }: { f: Finding; m: Membership; by
         <div className={styles.level}><span className={`sev ${f.level}`} />{LEVEL_LABEL[f.level]} <span className="m muted">{f.score}</span></div>
         <div className={styles.text}>
           <strong>{f.title}</strong>
-          <span className="muted">{areaName(f.area, m.segment)} · Soru: {f.question}</span>
+          <span className="muted">{areaName(f.area, m.segment)}{f.zone ? ` · ${f.zone}` : ""} · Soru: {f.question}</span>
+          {chains && chains.length > 0 && (
+            <Link href="/siper" className={styles.chainTag}>
+              {chains.length === 1 ? `Risk zinciri: ${chains[0].name}` : `${chains.length} risk zincirinde halka`} →
+            </Link>
+          )}
         </div>
         <dl className={styles.meta}>
           <div><dt>Sorumlu</dt><dd>{f.owner ?? <span className="muted">Atanmadı</span>}</dd></div>

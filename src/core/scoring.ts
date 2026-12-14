@@ -109,6 +109,8 @@ export function deriveFindings(a: Assessment, records: Record<string, FindingRec
       title: variant(item.id, a.segment)?.finding ?? FINDING_TEXT[item.id] ?? item.question,
       question: itemFor(item.id, a.segment)?.question ?? item.question,
       record,
+      ...(ans.zone ? { zone: ans.zone } : {}),
+      ...(ans.note ? { note: ans.note } : {}),
       owner: record?.owner,
       closedAt: record?.closedAt,
       level,

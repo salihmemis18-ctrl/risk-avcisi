@@ -14,6 +14,7 @@ import { useSelectedSite } from "@/components/session";
 import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./panel.module.css";
 import HazardCard from "@/components/HazardCard";
+import { analyzeChains, breakPlan } from "@/core/siper";
 
 const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", dogrulama: "Onay bekliyor", kapandi: "Kapandı" } as const;
 
@@ -135,6 +136,20 @@ export default function PanelPage() {
                 </span>
               </div>
               <NewReports m={m} />
+              {(() => {
+                const answered = new Set(Object.values(row.assessment.answers).filter((a) => a.status !== "kontrol_edilemedi").map((a) => a.itemId));
+                const ch = analyzeChains(m.segment, s.findings, answered);
+                if (!ch.length) return null;
+                const plan = breakPlan(ch);
+                return (
+                  <p className={styles.quick}>
+                    <span>
+                      <b className="m">{ch.length}</b> risk zinciri açık{ch[0].level === "kritik" ? `, en tehlikelisi: ${ch[0].def.name.toLocaleLowerCase("tr")}` : ""}.
+                      {" "}<b className="m">{plan.length}</b> işle hepsi kırılır. <Link href="/siper">Risk zincirlerine git →</Link>
+                    </span>
+                  </p>
+                );
+              })()}
               {(() => {
                 const waiting = open.filter((f) => f.state === "dogrulama").length;
                 const quick = open.filter((f) => f.record?.cost === "dusuk" && f.state !== "dogrulama").length;

@@ -6,7 +6,7 @@ import type { Repo } from "./repo";
 import { DEMO_ORGS, emptyAssessment, sampleFor } from "./seed";
 import type { SegmentId } from "@/core/types";
 
-const KEY = "ra.demo.v4";
+const KEY = "ra.demo.v5";
 
 interface DemoDb {
   orgs: Org[];
