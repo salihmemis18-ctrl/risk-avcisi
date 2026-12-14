@@ -15,6 +15,7 @@ import { fmtDate, useOrgData } from "@/components/useOrgData";
 import styles from "./panel.module.css";
 import HazardCard from "@/components/HazardCard";
 import { analyzeChains, breakPlan } from "@/core/siper";
+import { NextStep, PageHelp } from "@/components/Guide";
 
 const STATE_LABEL = { acik: "Açık", devam: "Devam ediyor", dogrulama: "Onay bekliyor", kapandi: "Kapandı" } as const;
 
@@ -42,6 +43,8 @@ export default function PanelPage() {
         const critical = open.filter((f) => f.level === "kritik");
         const late = open.filter((f) => isOverdue(f));
         const ref = { orgId: org.id, siteId: row.site.id };
+        const answeredSet = new Set(Object.values(row.assessment.answers).filter((a) => a.status !== "kontrol_edilemedi").map((a) => a.itemId));
+        const chains = analyzeChains(m.segment, s.findings, answeredSet);
 
         async function mark(field: "lastDrillAt" | "nabizTestedAt") {
           await getRepo().setEvidence(ref, { ...row!.evidence, [field]: new Date().toISOString() });
@@ -54,6 +57,20 @@ export default function PanelPage() {
               <span className="label">{org.name}</span>
               <h1>{row.site.name}</h1>
             </header>
+
+            <NextStep
+              m={m}
+              input={{ segment: m.segment, answered: s.progress.answered, total: s.progress.total, findings: s.findings, activeChains: chains.length, evidence: row.evidence }}
+            />
+            <PageHelp id="panel">
+              <p>Burası özet ekran. Yukarıdaki <b>“Şimdi ne yapmalıyım?”</b> kartı her zaman sıradaki adımı gösterir; sadece onu takip etseniz yeter.</p>
+              <ul>
+                <li><b>Genel puan:</b> 100 üzerinden ne kadar hazır olduğunuz. Tarama bitmeden “ön puan” yazar.</li>
+                <li><b>Açık kritik:</b> 7 gün içinde düzeltilmesi gereken ciddi eksikler. Sıfır olmalı.</li>
+                <li><b>Geciken eylem:</b> son tarihi geçmiş işler.</li>
+                <li><b>Hazırlık seviyesi:</b> Temel, İleri, Örnek. Altında bir üst seviye için ne gerektiği yazar.</li>
+              </ul>
+            </PageHelp>
 
             <section className={styles.kpis}>
               <div><span className="label">{s.provisional ? "Ön puan" : "Genel puan"}</span><strong className="m">{s.overall ?? "—"}</strong>{s.provisional && <span className="muted" style={{ fontSize: 12 }}>Tarama %{Math.round((s.progress.answered / s.progress.total) * 100)} · kesin değil</span>}</div>
@@ -137,8 +154,7 @@ export default function PanelPage() {
               </div>
               <NewReports m={m} />
               {(() => {
-                const answered = new Set(Object.values(row.assessment.answers).filter((a) => a.status !== "kontrol_edilemedi").map((a) => a.itemId));
-                const ch = analyzeChains(m.segment, s.findings, answered);
+                const ch = chains;
                 if (!ch.length) return null;
                 const plan = breakPlan(ch);
                 return (

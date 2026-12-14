@@ -10,6 +10,7 @@ import Icon from "@/components/Icon";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { Redirect } from "@/components/EmptyOrg";
 import s from "../app.module.css";
+import { PageHelp } from "@/components/Guide";
 
 type Member = import("@/data/team").Member;
 type Invite = import("@/data/team").Invite;
@@ -75,6 +76,15 @@ function Ekip({ m }: { m: Membership }) {
         <h1>Kim ne görecek, sen belirle.</h1>
         <p>Kişiyi e-postasıyla davet et; o e-postayla hesap açıp doğruladığında kendiliğinden ekibe katılır.</p>
       </header>
+      <PageHelp id="ekip">
+              <p>Uygulamayı kullanacak kişileri buradan davet edin ve her birine rol verin:</p>
+              <ul>
+                <li><b>Yönetici:</b> her şeyi görür, iş atar, onaylar.</li>
+                <li><b>Değerlendirici:</b> saha taramasını yapar.</li>
+                <li><b>Çalışan ya da aile üyesi:</b> kendisine atanan işleri görür, risk bildirir, Nabız'da durumunu söyler.</li>
+              </ul>
+              <p>Emin değilseniz herkesi en sınırlı rolle (çalışan ya da aile üyesi) ekleyin; rolü sonra değiştirebilirsiniz.</p>
+            </PageHelp>
 
       {err && <p className={s.err}>{err}</p>}
 

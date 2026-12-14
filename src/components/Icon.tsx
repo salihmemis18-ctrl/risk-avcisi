@@ -2,7 +2,7 @@
 
 export type IconName =
   | "home" | "scan" | "check" | "pulse" | "doc" | "team" | "building" | "user" | "plus" | "camera"
-  | "x" | "arrow" | "alert" | "trash" | "mail" | "logout" | "shield" | "clock" | "link";
+  | "x" | "arrow" | "alert" | "trash" | "mail" | "logout" | "shield" | "clock" | "link" | "book";
 
 export default function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
   const p = { fill: "none", stroke: "currentColor", strokeWidth: 1.7, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
@@ -26,6 +26,7 @@ export default function Icon({ name, size = 22 }: { name: IconName; size?: numbe
       {name === "logout" && <><path {...p} d="M14 4h5v16h-5" /><path {...p} d="M10 8l-4 4 4 4M6 12h10" /></>}
       {name === "shield" && <path {...p} d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z" />}
       {name === "link" && <><path {...p} d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path {...p} d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>}
+      {name === "book" && <><path {...p} d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z" /><path {...p} d="M4 20a2 2 0 0 0 2 1h13v-3M9 8h6" /></>}
       {name === "clock" && <><circle {...p} cx="12" cy="12" r="8" /><path {...p} d="M12 8v4l3 2" /></>}
     </svg>
   );

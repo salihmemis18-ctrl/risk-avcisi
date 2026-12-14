@@ -13,6 +13,7 @@ import { TERMS } from "@/core/terms";
 import type { AnswerStatus, RiskReport, Site } from "@/core/types";
 import { DEMO_USER } from "@/components/session";
 import s from "./bildir.module.css";
+import { PageHelp } from "@/components/Guide";
 
 export default function BildirPage() {
   return (
@@ -75,6 +76,10 @@ function Bildir({ m }: { m: Membership }) {
           sonucu sana bildirir.
         </p>
       </header>
+      <PageHelp id="bildir">
+              <p>Bir tehlike mi gördünüz? Kırık bir korkuluk, kilitli bir çıkış, açıkta bir kablo. Yerini ve ne gördüğünüzü yazın, mümkünse fotoğraf ekleyin. Yönetici değerlendirir ve size sonucu bildirir.</p>
+              <p><b>Yangın, gaz kokusu ya da yaralı varsa önce 112'yi arayın.</b> Bu ekran acil çağrı yerine geçmez.</p>
+            </PageHelp>
 
       <div role="tablist" className={s.tabs}>
         {triage && (

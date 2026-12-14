@@ -10,6 +10,7 @@ import Icon from "@/components/Icon";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import s from "../app.module.css";
 import n from "./nabiz.module.css";
+import { PageHelp } from "@/components/Guide";
 
 const time = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—");
 const dateTime = (iso?: string) =>
@@ -91,6 +92,15 @@ function Nabiz({ m }: { m: Membership }) {
               {allowed(m, "guardian.view") && (m.segment === "okul" ? " Çocuğunun sınıf yoklaması girildiğinde burada göreceksin." : ` Yakınının ${TERMS[m.segment].group} yoklaması girildiğinde burada göreceksin.`)}
             </p>
           </header>
+          <PageHelp id="nabiz">
+            <p>Nabız, olay anında <b>“kim güvende, kim yardıma muhtaç?”</b> sorusunu dakikalar içinde cevaplar.</p>
+            <ol>
+              <li>Yönetici bir olay ya da tatbikat başlatır.</li>
+              <li>Herkesin telefonuna tek soru düşer; “Güvendeyim” ya da “Yardım lazım” der.{m.segment !== "ev" ? ` ${TERMS[m.segment].leader} kendi ${TERMS[m.segment].group} yoklamasını girer.` : ""}</li>
+              <li>Yönetici kimin cevap vermediğini tek ekranda görür ve onu arar.</li>
+            </ol>
+            <p>Gerçek günde ilk kez denemeyin: türü <b>Tatbikat</b> seçip bir kez deneyin.</p>
+          </PageHelp>
           {allowed(m, "nabiz.start") && <StartForm m={m} sites={sites} say={say} />}
           {!allowed(m, "nabiz.start") && demo && <DemoStart m={m} />}
         </>

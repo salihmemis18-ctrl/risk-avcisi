@@ -10,6 +10,7 @@ import { roleLabel, TERMS } from "@/core/terms";
 import type { Membership } from "@/data/firebase-repo";
 import type { Site } from "@/core/types";
 import s from "./kayit.module.css";
+import { PageHelp } from "@/components/Guide";
 
 export default function KayitPage() {
   return <Shell active="kayit">{(m) => (allowed(m, "org.manage") ? <Kayit m={m} /> : <Redirect to="/panel" />)}</Shell>;
@@ -84,6 +85,9 @@ function Kayit({ m }: { m: Membership }) {
         </div>
         <button type="button" className="btn" onClick={exportCsv} disabled={!shown.length}>Excel’e aktar</button>
       </header>
+      <PageHelp id="kayit">
+              <p>Uygulamada kim, ne zaman, ne yaptı: tarama cevapları, kapatılan işler, onaylar, Nabız olayları. Kayıtlar silinemez ve değiştirilemez; bir denetimde “bunu kim yaptı?” sorusunun cevabı buradadır.</p>
+            </PageHelp>
 
       <div className={s.filters}>
         <div role="tablist" aria-label="İşlem türü" className={s.tabs}>

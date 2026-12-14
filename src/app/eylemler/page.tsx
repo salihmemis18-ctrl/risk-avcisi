@@ -17,6 +17,7 @@ import { fmtDate, useOrgData } from "@/components/useOrgData";
 import { analyzeChains, chainsOf, type ChainDef } from "@/core/siper";
 import styles from "./eylemler.module.css";
 import { TERMS } from "@/core/terms";
+import { PageHelp } from "@/components/Guide";
 
 type Filter = "acik" | "onay" | "geciken" | "kapandi" | "tumu";
 const FILTERS: { id: Filter; label: string }[] = [
@@ -74,6 +75,15 @@ export default function EylemlerPage() {
                 ))}
               </div>
             </header>
+            <PageHelp id="eylemler">
+              <p>Taramada bulunan her eksik burada bir <b>iş</b> olarak durur. Amaç, listeyi boşaltmak.</p>
+              <ol>
+                <li><b>Sorumlu ata</b> (“Sorumlu ve maliyet” düğmesi): her işe bir isim ve gerekirse tahmini maliyet yazın. Son tarih risk seviyesine göre kendiliğinden gelir (kritik 7 gün, yüksek 30 gün).</li>
+                <li><b>Başladık de:</b> iş başlayınca durumu güncelleyin; yönetici ilerlemeyi görür.</li>
+                <li><b>Kanıtla kapat:</b> iş bitince ne yapıldığını yazın, fotoğraf ekleyin. Kritik işleri kapatan kişiden başka biri onaylar.</li>
+              </ol>
+              <p>Nereden başlayacağınızı bilmiyorsanız: önce <b>kritik</b> olanlar, sonra “risk zinciri” etiketli olanlar.</p>
+            </PageHelp>
 
             <div className={styles.filters} role="tablist" aria-label="Filtre">
               {FILTERS.map((f) => (

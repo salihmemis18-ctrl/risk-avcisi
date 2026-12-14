@@ -11,6 +11,7 @@ import { findingsCsv, portfolio, verdict } from "@/core/portfolio";
 import { CERT_LABEL, CERT_NOTE, COST_LABEL, LEVEL_LABEL } from "@/core/scoring";
 import { TERMS } from "@/core/terms";
 import s from "./ozet.module.css";
+import { PageHelp } from "@/components/Guide";
 
 export default function OzetPage() {
   const { membership } = useAuth();
@@ -50,6 +51,9 @@ export default function OzetPage() {
                 <button type="button" className="btn" onClick={exportCsv}>Bulguları Excel’e aktar</button>
               </div>
             </header>
+            <PageHelp id="ozet">
+              <p>Tüm yerlerinizin tek sayfalık özeti: genel durum, en acil işler, en zayıf alanlar. Yönetim kuruluna ya da müdüre vermek için <b>PDF</b>, bulgu listesini Excel'de açmak için <b>Excel'e aktar</b> düğmesini kullanın.</p>
+            </PageHelp>
 
             <p className={s.verdict}>{verdict(p, t.site)}</p>
 

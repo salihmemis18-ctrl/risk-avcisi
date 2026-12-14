@@ -13,6 +13,7 @@ import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
 import { useOrgData, type SiteRow } from "@/components/useOrgData";
 import styles from "./siper.module.css";
+import { PageHelp } from "@/components/Guide";
 
 export default function SiperPage() {
   const { membership } = useAuth();
@@ -53,6 +54,10 @@ export default function SiperPage() {
                 </div>
               )}
             </header>
+            <PageHelp id="siper">
+              <p>Bazı eksikler tek başına küçüktür, birlikte büyük tehlike olur. Örneğin acil çıkış kilitli <b>ve</b> acil aydınlatma yanmıyorsa, yangında insanlar karanlıkta kapalı bir kapıya koşar.</p>
+              <p>Bu sayfa bu tür birleşimleri bulur ve size <b>en az işle hangi sırayla</b> düzeltmeniz gerektiğini söyler. Kırmızı daireler zayıf halkalar, yeşiller sağlam olanlar.</p>
+            </PageHelp>
             <SiteChains row={row} segment={m.segment} />
           </>
         );

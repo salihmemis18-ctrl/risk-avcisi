@@ -13,6 +13,7 @@ import { fmtDate, fmtDateLong, useOrgData } from "@/components/useOrgData";
 import styles from "./rapor.module.css";
 import { TERMS } from "@/core/terms";
 import { Levels } from "@/components/HazardCard";
+import { PageHelp } from "@/components/Guide";
 
 const LEVELS: RiskLevel[] = ["kritik", "yuksek", "orta", "dusuk"];
 const STATE = { acik: "Açık", devam: "Devam", dogrulama: "Onay bekliyor", kapandi: "Kapandı" } as const;
@@ -62,6 +63,9 @@ export default function RaporPage() {
                 <div><dt>Yöntem</dt><dd>Risk Avcısı kontrol listesi v{CHECKLIST_VERSION}</dd></div>
               </dl>
             </header>
+            <PageHelp id="rapor">
+              <p>Seçili yerin ayrıntılı değerlendirme raporu: alan puanları, tüm bulgular, kontrol edilemeyen maddeler ve hazırlık seviyesi. Yazdırabilir ya da PDF olarak kaydedebilirsiniz.</p>
+            </PageHelp>
 
             <section className={styles.summary}>
               <div className={styles.score}>
