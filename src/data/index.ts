@@ -53,6 +53,10 @@ function withAudit(r: Repo): Repo {
       const note = answer.note ? ` · “${answer.note}”` : "";
       void audit("cevap", `${STATUS[answer.status]} işaretledi: ${q}${note}`, a.siteId, a.orgId);
     },
+    async setBuilding(ref, building) {
+      await r.setBuilding(ref, building);
+      void audit("yer.konum", `Bina modelini güncelledi: ${building.blocks.map((b) => b.name).join(", ")}`, ref.siteId, ref.orgId);
+    },
     async setEvidence(ref, ev) {
       const prev = await r.getEvidence(ref).catch(() => ({}) as typeof ev);
       await r.setEvidence(ref, ev);

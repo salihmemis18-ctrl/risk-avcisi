@@ -6,7 +6,7 @@ import type { Repo } from "./repo";
 import { DEMO_ORGS, emptyAssessment, sampleFor } from "./seed";
 import type { SegmentId } from "@/core/types";
 
-const KEY = "ra.demo.v5";
+const KEY = "ra.demo.v6";
 
 interface DemoDb {
   orgs: Org[];
@@ -65,6 +65,12 @@ export function createDemoRepo(): Repo {
     },
     async listSites(orgId, onlyIds) {
       return load().sites.filter((s) => s.orgId === orgId && (!onlyIds || onlyIds.includes(s.id)));
+    },
+    async setBuilding({ orgId, siteId }, building) {
+      const db = load();
+      const site = db.sites.find((x) => x.orgId === orgId && x.id === siteId);
+      if (site) site.building = building;
+      save(db);
     },
     async getSite({ orgId, siteId }) {
       return load().sites.find((s) => s.orgId === orgId && s.id === siteId) ?? null;

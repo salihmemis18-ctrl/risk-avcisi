@@ -25,6 +25,8 @@ export interface Repo {
   /** Bulgu takip kayıtları, madde id'sine göre. */
   getFindingRecords(ref: SiteRef): Promise<Record<string, FindingRecord>>;
   setFindingRecord(ref: SiteRef, itemId: string, rec: FindingRecord): Promise<void>;
+  /** Bina hazırlık modelini kaydeder. */
+  setBuilding(ref: SiteRef, building: import("@/core/types").Building): Promise<void>;
   /** Demo verisini başa döndürür (yalnızca demo). */
   reset?(): Promise<void>;
 }

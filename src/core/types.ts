@@ -160,6 +160,13 @@ export interface Site {
   hazards?: SiteHazards;
   /** QR afişinin geçerli anahtarı. */
   reportToken?: string;
+  /** Bina hazırlık modeli: bloklar ve katları (yapısal bilgi değildir). */
+  building?: Building;
+}
+
+/** Sade bina modeli: bulguları yerine oturtmak için. Yapısal analiz verisi içermez. */
+export interface Building {
+  blocks: { name: string; floors: string[] }[];
 }
 
 /** ThinkHazard (GFDRR) seviye kodları. */

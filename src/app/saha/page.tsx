@@ -17,6 +17,7 @@ import { visibleSites } from "@/data/firebase-repo";
 import styles from "./saha.module.css";
 import { guideFor, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
 import { TERMS } from "@/core/terms";
+import { defaultBuilding, zoneOptions } from "@/core/building";
 
 const STATUSES: { id: AnswerStatus; label: string; key?: "ok" | "partial" | "bad"; fallback: string }[] = [
   { id: "uygun", label: "Uygun", key: "ok", fallback: "Her şey olması gerektiği gibi." },
@@ -275,7 +276,7 @@ export default function SahaPage() {
             maxLength={60}
           />
           <datalist id="yerler">
-            {[...new Set(Object.values(assessment.answers).map((a) => a.zone).filter(Boolean))].map((z) => <option key={z} value={z} />)}
+            {[...new Set([...zoneOptions(data.site.building ?? defaultBuilding(m.segment)), ...Object.values(assessment.answers).map((a) => a.zone).filter((z): z is string => !!z)])].map((z) => <option key={z} value={z} />)}
           </datalist>
           <p className={styles.riskIntro} style={{ marginTop: -4 }}>Aynı yerdeki eksikleri SİPER birlikte okur: kilitli çıkış ile yanmayan acil aydınlatma aynı koridordaysa tehlike büyür.</p>
           <textarea

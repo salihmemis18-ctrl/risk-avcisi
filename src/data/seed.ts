@@ -1,6 +1,7 @@
 // Örnek veri üreticisi. Demo modunda ve "örnek verilerle doldur" kurulumunda aynı veri kullanılır.
 
 import { itemsFor } from "@/core/checklist";
+import { defaultBuilding } from "@/core/building";
 import type { Answer, AnswerStatus, Assessment, FindingRecord, SegmentId, Site, SiteEvidence } from "@/core/types";
 
 /** Tekrarlanabilir sahte rastgele sayı (aynı tohum → aynı veri). */
@@ -13,10 +14,10 @@ function rng(seed: number) {
 
 /** Örnek verideki bulgu yerleri. */
 const ZONES: Record<SegmentId, string[]> = {
-  okul: ["A blok zemin kat", "A blok 1. kat", "B blok", "Spor salonu"],
-  kurum: ["Üretim alanı", "İdari bina", "Depo"],
-  kobi: ["Mutfak", "Salon"],
-  ev: ["Mutfak", "Salon", "Çocuk odası"],
+  okul: ["A blok zemin kat", "A blok 1. kat", "A blok 2. kat", "B blok 1. kat", "Spor salonu"],
+  kurum: ["Üretim alanı", "İdari bina 1. kat", "İdari bina 2. kat", "Depo"],
+  kobi: ["Mutfak", "Salon", "Depo"],
+  ev: ["Mutfak", "Salon", "Çocuk odası", "Yatak odası"],
 };
 /** Yeri belli maddeler: mutfak eksiği mutfakta, kazan eksiği kazan dairesinde görünür. */
 const FIXED_ZONE: Record<string, Record<SegmentId, string>> = {
@@ -26,6 +27,8 @@ const FIXED_ZONE: Record<string, Record<SegmentId, string>> = {
 };
 /** Yeri anlamlı olan alanlar (çevre, siber gibi alanlar bina geneli). */
 const ZONED = new Set(["bina", "yangin", "afet", "teknik", "saglik"]);
+/** Bir yere bağlı olmayan maddeler (plan, yöntem, stok). */
+const NO_ZONE = new Set(["afet.02", "afet.03", "afet.04", "saglik.01", "saglik.03", "bina.01"]);
 
 export function seedAnswers(
   segment: SegmentId,
@@ -48,7 +51,7 @@ export function seedAnswers(
     answers[item.id] = {
       itemId: item.id,
       status,
-      ...(weak && ZONED.has(item.area) ? { zone: FIXED_ZONE[item.id]?.[segment] ?? zones[(i * 7 + seed) % zones.length] } : {}),
+      ...(weak && ZONED.has(item.area) && !NO_ZONE.has(item.id) ? { zone: FIXED_ZONE[item.id]?.[segment] ?? zones[(i * 7 + seed) % zones.length] } : {}),
       answeredAt: new Date(start.getTime() + i * 6 * 60_000).toISOString(),
       answeredBy,
     };
@@ -160,6 +163,10 @@ export function sampleFamily(answeredBy: string): SeedSite[] {
 }
 
 export function sampleFor(segment: SegmentId, answeredBy: string): SeedSite[] {
+  return sampleRaw(segment, answeredBy).map((x) => ({ ...x, site: { ...x.site, building: defaultBuilding(segment) } }));
+}
+
+function sampleRaw(segment: SegmentId, answeredBy: string): SeedSite[] {
   if (segment === "kurum") return sampleCompany(answeredBy);
   if (segment === "kobi") return sampleBusiness(answeredBy);
   if (segment === "ev") return sampleFamily(answeredBy);

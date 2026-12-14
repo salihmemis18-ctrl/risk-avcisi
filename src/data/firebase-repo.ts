@@ -27,6 +27,7 @@ import {
   persistentMultipleTabManager,
   query,
   setDoc,
+  updateDoc,
   writeBatch,
   type Firestore,
 } from "firebase/firestore";
@@ -80,6 +81,9 @@ export function createFirebaseRepo(): Repo {
       return s.docs
         .map((d) => ({ ...d.data(), id: d.id, orgId }) as Site)
         .sort((a, b) => a.name.localeCompare(b.name, "tr"));
+    },
+    async setBuilding(ref, building) {
+      await updateDoc(doc(db, sitePath(ref)), { building });
     },
     async getSite(ref) {
       const s = await getDoc(doc(db, sitePath(ref)));
