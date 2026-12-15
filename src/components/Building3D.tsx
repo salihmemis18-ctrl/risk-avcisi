@@ -25,6 +25,8 @@ interface Props {
   onPick: (key: string) => void;
   /** Küçük önizlemede döndürme kapalı, sahne yavaşça kendi döner. */
   interactive?: boolean;
+  /** Sahne arka planı (tanıtım sayfasında koyu). */
+  backdrop?: string;
 }
 
 const LEVEL_HEX: Record<RiskLevel, number> = { kritik: 0xff3b1f, yuksek: 0xff8a1e, orta: 0xf2c230, dusuk: 0x3fd08a };
@@ -129,7 +131,7 @@ function pinSprite(level: RiskLevel | null, count: number): THREE.Sprite {
 
 interface FloorRef { key: string; overlay: THREE.Mesh; edges: THREE.LineSegments }
 
-export default function Building3D({ building, home, cells, selected, shaking, dim, onPick, interactive = true }: Props) {
+export default function Building3D({ building, home, cells, selected, shaking, dim, onPick, interactive = true, backdrop = "#a9c2d6" }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const floorsRef = useRef<FloorRef[]>([]);
   const pinsRef = useRef<{ key: string[]; sprite: THREE.Sprite; baseY: number; block: string }[]>([]);
@@ -152,8 +154,8 @@ export default function Building3D({ building, home, cells, selected, shaking, d
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#a9c2d6");
-    scene.fog = new THREE.Fog("#a9c2d6", 140, 320);
+    scene.background = new THREE.Color(backdrop);
+    scene.fog = new THREE.Fog(backdrop, 140, 320);
 
     const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 800);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -533,7 +535,7 @@ export default function Building3D({ building, home, cells, selected, shaking, d
     };
     // Bina içeriği değişmedikçe sahneyi yeniden kurma (nesne kimliği her çizimde değişebilir).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [buildingKey, home, interactive]);
+  }, [buildingKey, home, interactive, backdrop]);
 
   // İşaret görsellerini bulgulara göre güncelle.
   useEffect(() => {

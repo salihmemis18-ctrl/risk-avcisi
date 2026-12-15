@@ -10,22 +10,22 @@ const STEPS = [
   {
     kicker: "Önce",
     t: "Sahada tara",
-    d: "Değerlendirici okulu madde madde gezer. Kilitli bir acil çıkış gördüğünde fotoğrafını çeker, olasılık ve şiddeti işaretler. Sistem bulguyu kritik sayar ve 7 gün süre verir.",
+    d: "Değerlendirici okulu alan alan gezer; ekranda her seferinde tek soru vardır. Kilitli bir acil çıkış gördüğünde fotoğrafını çeker, yerini yazar. Sistem bulguyu kritik sayar ve 7 gün süre verir.",
   },
   {
     kicker: "Sonra",
     t: "Kanıtla kapat",
-    d: "Bulgu sorumlusuna düşer. Zincir sökülür, panik bar takılır, fotoğrafı yüklenir. Kanıt olmadan hiçbir bulgu kapanmaz; gecikenler kırmızıya döner.",
+    d: "Bulgu sorumlusuna düşer; SİPER bunun tahliye zincirini kopardığını gösterir. Zincir sökülür, panik bar takılır, fotoğrafı yüklenir. Kanıt olmadan hiçbir bulgu kapanmaz.",
   },
   {
     kicker: "Deprem anında",
     t: "Nabız: kim nerede?",
-    d: "Sarsıntı algılanınca herkesin telefonuna tek soru düşer: Durumun ne? Güvendeyim, yardım lazım, mahsur kaldım. İnternet yoksa SMS ile gider.",
+    d: "Yönetici Nabız'ı başlatır, herkes tek soruya cevap verir: Durumun ne? Güvendeyim, yardım lazım, mahsur kaldım. Yönetici önce yardım bekleyeni ve haber alınamayanı görür.",
   },
   {
     kicker: "Ve aile",
     t: "Veli okulu aramaz",
-    d: "Sınıf yoklaması tamamlanınca veliye bildirim gider: Çocuğunuz güvende, şu kapıdan teslim alın. Hatlar acil durumlar için açık kalır.",
+    d: "Öğretmen sınıf yoklamasını girer, veli çocuğunun sınıfının durumunu ve teslim noktasını ekranında görür. Hatlar acil durumlar için açık kalır.",
   },
 ];
 
@@ -128,9 +128,9 @@ function Saha() {
       <div className={s.uiRow}><b className={s.uiTitle}>04 Yangın</b><span className={s.mono}>4/6</span></div>
       <div className={s.bar}><i style={{ width: "58%" }} /></div>
       <b className={s.uiQ}>Acil çıkış kapıları kilitsiz ve önleri açık mı?</b>
-      <div className={s.photo}><span>2. kat acil çıkış</span></div>
+      <div className={s.photo}><span>Kanıt · 2. kat acil çıkış</span></div>
       <div className={s.btns}>
-        <span>Uygun</span><span>Kısmen</span><span className={s.sel}>Uygun değil</span><span>Kapsam dışı</span>
+        <span>Uygun</span><span>Kısmen</span><span className={s.sel}>Uygun değil</span><span>Şu an bakamıyorum</span>
       </div>
       <div className={s.card}>
         <div className={s.uiRow}><span className={s.mono}>4 × 5 = 20</span><span className={s.monoSig}>KRİTİK · 7 GÜN</span></div>
