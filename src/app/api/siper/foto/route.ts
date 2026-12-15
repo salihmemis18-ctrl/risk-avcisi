@@ -1,7 +1,7 @@
 // Fotoğraftan risk tespiti: değerlendiriciye öneri verir, kararı o verir.
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { aiError, BASE_RULES, caller, json, limited, MODEL_FAST } from "@/server/ai";
+import { aiError, BASE_RULES, caller, json, limited, MODEL_FAST, withModels } from "@/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -29,8 +29,8 @@ export async function POST(req: Request) {
   const question = String(body?.question ?? "").slice(0, 400);
   const look = String(body?.look ?? "").slice(0, 600);
   try {
-    const { output } = await generateText({
-      model: MODEL_FAST,
+    const { output } = await withModels(MODEL_FAST, (model) => generateText({
+      model,
       instructions: `${BASE_RULES}\n\nGörevin: saha taramasında çekilen fotoğrafa bakıp verilen soru için değerlendiriciye ÖNERİ vermek. Fotoğrafta görünmeyen şeyi görmüş gibi yapma; emin değilsen "belirsiz" de ve neyin yerinde kontrol edilmesi gerektiğini yaz. Kişileri tanımlamaya ya da tarif etmeye çalışma.`,
       messages: [
         {
@@ -43,7 +43,7 @@ export async function POST(req: Request) {
       ],
       output: Output.object({ schema }),
       maxOutputTokens: 600,
-    });
+    }));
     return json(output);
   } catch (e) {
     return aiError(e);
