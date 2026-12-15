@@ -10,7 +10,11 @@ import { LEVEL_LABEL } from "@/core/scoring";
 import type { Finding, SegmentId } from "@/core/types";
 import { getRepo } from "@/data";
 import type { SiteRow } from "@/components/useOrgData";
+import dynamic from "next/dynamic";
+import type { CellInfo } from "./Building3D";
 import st from "./building.module.css";
+
+const Building3D = dynamic(() => import("./Building3D"), { ssr: false, loading: () => <div className={st.loading3d}>3B tesis hazırlanıyor…</div> });
 
 type Phase = "yok" | "sarsinti" | "sonra" | "ozet";
 
@@ -22,6 +26,7 @@ export function Model({ row, segment, canEdit, onSaved, orgId }: { row: SiteRow;
   const q = useMemo(() => quakeView(findings, row.assessment.answers), [findings, row.assessment.answers]);
   const [phase, setPhase] = useState<Phase>("yok");
   const [cell, setCell] = useState<string | null>(null);
+  const [view3d, setView3d] = useState(true);
   const [editing, setEditing] = useState(false);
   const timers = useRef<number[]>([]);
 
@@ -39,6 +44,11 @@ export function Model({ row, segment, canEdit, onSaved, orgId }: { row: SiteRow;
 
   const active = phase === "sarsinti" ? q.during : phase === "sonra" ? q.after : phase === "ozet" ? [...q.during, ...q.after] : [];
   const activeIds = new Set(active.map((f) => f.id));
+  const cells3d: Record<string, CellInfo> = {};
+  for (const [k, list] of place.cells) {
+    const open = list.filter((f) => f.state !== "kapandi");
+    cells3d[k] = { level: worst(list), count: open.length, hot: list.some((f) => activeIds.has(f.id)) };
+  }
   const pga = row.site.hazards?.pga475;
   const pgaInfo = pga !== undefined ? pgaClass(pga) : null;
   const ev = segment === "ev";
@@ -80,6 +90,10 @@ export function Model({ row, segment, canEdit, onSaved, orgId }: { row: SiteRow;
           {phase === "yok" ? "Deprem senaryosunu oynat" : phase === "ozet" ? "Tekrar oynat" : "Oynatılıyor…"}
         </button>
         {phase !== "yok" && <button type="button" className="btn" onClick={() => { timers.current.forEach(clearTimeout); setPhase("yok"); }}>Normal görünüm</button>}
+        <div className={st.seg} role="radiogroup" aria-label="Görünüm">
+          <button type="button" role="radio" aria-checked={view3d} onClick={() => setView3d(true)}>3B</button>
+          <button type="button" role="radio" aria-checked={!view3d} onClick={() => setView3d(false)}>Plan</button>
+        </div>
         {canEdit && <button type="button" className="btn" onClick={() => setEditing(!editing)}>{ev ? "Odaları düzenle" : "Binayı düzenle"}</button>}
         <span className={st.legend}>
           <i className={st.lk} />Kritik <i className={st.ly} />Yüksek <i className={st.lo} />Orta <i className={st.lg} />Eksik yok
@@ -102,8 +116,22 @@ export function Model({ row, segment, canEdit, onSaved, orgId }: { row: SiteRow;
         await onSaved();
       }} />}
 
-      <div className={st.stage}>
-        <div className={`${st.scene} ${phase === "sarsinti" ? st.shake : ""}`}>
+      {view3d && (
+        <div className={st.stage3d}>
+          <Building3D
+            building={building}
+            home={ev}
+            cells={cells3d}
+            selected={cell}
+            shaking={phase === "sarsinti"}
+            dim={phase !== "yok"}
+            onPick={(k) => setCell((c) => (c === k ? null : k))}
+          />
+          <span className={st.hint3d}>Döndürmek için sürükle · yakınlaştırmak için kaydır · kata dokun</span>
+        </div>
+      )}
+      <div className={st.stage} hidden={view3d && place.general.length === 0} style={view3d ? { padding: 4, border: "none", background: "none" } : undefined}>
+        <div hidden={view3d} className={`${st.scene} ${phase === "sarsinti" ? st.shake : ""}`}>
           <div className={st.blocks}>
             {building.blocks.map((b, bi) => {
               const floors = b.floors.length > 1 ? b.floors.map((f, fi) => ({ label: f, key: cellKey(bi, fi) })).reverse() : [{ label: b.floors[0] ?? "", key: cellKey(bi, b.floors.length === 1 ? 0 : -1) }];
@@ -237,27 +265,15 @@ function Editor({ initial, ev, onSave, onCancel }: { initial: string; ev: boolea
 }
 
 
-/** Küçük önizleme: blok ve katlar, en kötü bulguya göre renkli. */
+/** Küçük önizleme: kendi kendine dönen 3B tesis. */
 export function MiniBuilding({ row, segment, onOpen }: { row: SiteRow; segment: SegmentId; onOpen?: () => void }) {
   const building = row.site.building ?? defaultBuilding(segment);
   const place = placeFindings(building, row.s.findings);
+  const cells: Record<string, CellInfo> = {};
+  for (const [k, list] of place.cells) cells[k] = { level: worst(list), count: list.filter((f) => f.state !== "kapandi").length, hot: false };
   return (
-    <button type="button" className={st.mini} onClick={onOpen} aria-label="Dijital tesisi aç">
-      <div className={st.miniBlocks}>
-        {building.blocks.map((b, bi) => {
-          const floors = b.floors.length > 1 ? b.floors.map((_, fi) => cellKey(bi, fi)).reverse() : [cellKey(bi, b.floors.length === 1 ? 0 : -1)];
-          return (
-            <div key={bi} className={st.miniBlock}>
-              {floors.map((k) => {
-                const w = worst(place.cells.get(k) ?? []);
-                return <span key={k} className={`${st.miniCell} ${w ? st[w] : st.clean}`} />;
-              })}
-              <small>{b.name}</small>
-            </div>
-          );
-        })}
-      </div>
-      <span className={st.ground} aria-hidden="true" />
-    </button>
+    <div className={st.mini3d}>
+      <Building3D building={building} home={segment === "ev"} cells={cells} selected={null} shaking={false} dim={false} onPick={() => onOpen?.()} interactive={false} />
+    </div>
   );
 }

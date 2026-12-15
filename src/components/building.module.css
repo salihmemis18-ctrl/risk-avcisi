@@ -75,3 +75,11 @@
 .miniBlock { flex: 1 1 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .miniBlock small { font-size: 11px; color: var(--muted-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 3px; }
 .miniCell { height: 26px; border-radius: 4px; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.07) 0 8px, transparent 8px 13px); }
+.stage3d { position: relative; margin-top: 18px; height: min(62vh, 560px); min-height: 360px; border-radius: 18px; overflow: hidden; border: 1px solid var(--rule-2); background: #a9c2d6; }
+.loading3d { width: 100%; height: 100%; display: grid; place-items: center; color: #1b2530; font-size: 14px; }
+.hint3d { position: absolute; left: 12px; bottom: 12px; font-size: 12px; color: #fff; background: rgba(10, 12, 14, 0.6); padding: 6px 10px; border-radius: 999px; pointer-events: none; }
+.seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 999px; padding: 3px; }
+.seg button { font: inherit; font-size: 14px; border: none; background: none; color: var(--muted-2); padding: 7px 14px; border-radius: 999px; cursor: pointer; }
+.seg button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+@media (max-width: 640px) { .stage3d { height: 420px; } .hint3d { font-size: 11px; } }
+.mini3d { height: 220px; border-radius: 12px; overflow: hidden; background: #a9c2d6; }
