@@ -27,6 +27,14 @@ export interface Terms {
   emailHint: string;
   /** Örnek birim adları. */
   groupExample: string;
+  /** Olayı başlatan, işleri dağıtan kişi: "Yönetici", evde "Aile yöneticisi". */
+  admin: string;
+  /** Kişiler topluluğu: "Ekip", evde "Aile". */
+  Team: string;
+  /** Özet ekranının adı. */
+  summary: string;
+  /** Taramayı yapan kişi. */
+  scanner: string;
 }
 
 export const BASE_ROLES: Record<Role, string> = {
@@ -44,6 +52,7 @@ export const TERMS: Record<SegmentId, Terms> = {
     group: "sınıf", Group: "Sınıf", groups: "sınıflar", people: "öğrenci", leader: "Öğretmen",
     pickup: "Veli teslim noktası", noCall: "Lütfen okulu aramayın; hatlar acil durumlar için açık kalsın.",
     emailHint: "ornek@okul.k12.tr", groupExample: "3-B, 4-A",
+    admin: "Yönetici", Team: "Ekip", summary: "Yönetici özeti", scanner: "değerlendirici",
   },
   kurum: {
     site: "lokasyon", sites: "lokasyonlar", Site: "Lokasyon", Sites: "Lokasyonlar", org: "şirket", Org: "Şirket",
@@ -51,6 +60,7 @@ export const TERMS: Record<SegmentId, Terms> = {
     group: "birim", Group: "Birim", groups: "birimler", people: "kişi", leader: "Birim sorumlusu",
     pickup: "Buluşma noktası", noCall: "Lütfen şirketi aramayın; hatlar acil durumlar için açık kalsın.",
     emailHint: "ad.soyad@sirket.com.tr", groupExample: "Muhasebe, 3. kat",
+    admin: "Yönetici", Team: "Ekip", summary: "Yönetici özeti", scanner: "değerlendirici",
   },
   kobi: {
     site: "şube", sites: "şubeler", Site: "Şube", Sites: "Şubeler", org: "işletme", Org: "İşletme",
@@ -58,6 +68,7 @@ export const TERMS: Record<SegmentId, Terms> = {
     group: "ekip", Group: "Ekip", groups: "ekipler", people: "kişi", leader: "Ekip sorumlusu",
     pickup: "Buluşma noktası", noCall: "Lütfen işletmeyi aramayın; hatlar acil durumlar için açık kalsın.",
     emailHint: "ad@isletme.com", groupExample: "Salon, Mutfak",
+    admin: "İşletme sahibi", Team: "Ekip", summary: "İşletme özeti", scanner: "işletme sahibi",
   },
   ev: {
     site: "ev", sites: "evler", Site: "Ev", Sites: "Evler", org: "aile", Org: "Aile",
@@ -65,6 +76,7 @@ export const TERMS: Record<SegmentId, Terms> = {
     group: "oda", Group: "Oda", groups: "odalar", people: "kişi", leader: "Aile üyesi",
     pickup: "Buluşma yeri", noCall: "Hatları meşgul etmemek için önce mesajla haber verin.",
     emailHint: "ad@ornek.com", groupExample: "",
+    admin: "Aile yöneticisi", Team: "Aile", summary: "Aile özeti", scanner: "aile yöneticisi",
   },
 };
 

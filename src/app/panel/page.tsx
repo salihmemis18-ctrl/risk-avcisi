@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AREA_BY_ID, areaName } from "@/core/checklist";
+import { AREA_BY_ID, areaNo, areaName } from "@/core/checklist";
 import { TERMS } from "@/core/terms";
 import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import { getRepo } from "@/data";
@@ -112,7 +112,7 @@ export default function PanelPage() {
                 <ul className={styles.areas}>
                   {s.scores.map((a) => (
                     <li key={a.area}>
-                      <span>{String(AREA_BY_ID[a.area].no).padStart(2, "0")} {areaName(a.area, m.segment)}</span>
+                      <span>{areaNo(a.area, m.segment)} {areaName(a.area, m.segment)}</span>
                       <span className="m">{a.score ?? "—"}</span>
                       <div className={`bar ${a.score !== null && a.score < 75 ? "low" : ""}`}><div style={{ width: `${a.score ?? 0}%` }} /></div>
                     </li>
@@ -148,7 +148,7 @@ export default function PanelPage() {
               <div className={styles.sectionHead}>
                 <h2 className={styles.h2}>Açık bulgular <span className="m muted" style={{ fontSize: 15 }}>{open.length}</span></h2>
                 <span style={{ display: "flex", gap: 16 }}>
-                  {allowed(m, "report.view") && rows.length > 1 && <Link href="/ozet">Yönetici özeti →</Link>}
+                  {allowed(m, "report.view") && rows.length > 1 && <Link href="/ozet">{TERMS[m.segment].summary} →</Link>}
                   <Link href="/eylemler">Eylemlere git →</Link>
                 </span>
               </div>

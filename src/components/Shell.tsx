@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { DEMO_ROLES, ROLE_LABEL, type Action } from "@/core/permissions";
-import { roleLabel } from "@/core/terms";
-import type { NabizEvent, Role } from "@/core/types";
+import { TERMS, roleLabel } from "@/core/terms";
+import type { NabizEvent, Role, SegmentId } from "@/core/types";
 import type { Membership } from "@/data/firebase-repo";
 import { getRepo } from "@/data";
 import { DEMO_ROLES_FOR } from "./session";
@@ -31,6 +31,15 @@ const NAV: { key: NavKey; href: string; label: string; icon: IconName; need: Act
   { key: "rehber", href: "/rehber", label: "Rehber", icon: "book", need: ["panel.view", "guardian.view"] },
   { key: "kurum", href: "/kurum", label: "Ayarlar", icon: "building", need: "org.manage" },
 ];
+
+/** Menü adları kurum türüne uyar: evde "Ekip" yerine "Aile", "Yönetici özeti" yerine "Aile özeti". */
+function navLabel(key: NavKey, label: string, seg: SegmentId | undefined): string {
+  if (!seg) return label;
+  if (key === "ozet") return TERMS[seg].summary;
+  if (key === "ekip") return TERMS[seg].Team;
+  if (key === "saha" && seg === "ev") return "Ev taraması";
+  return label;
+}
 
 const canAny = (m: Membership | null, need: Action | Action[]) =>
   (Array.isArray(need) ? need : [need]).some((a) => allowed(m, a));
@@ -103,7 +112,7 @@ export default function Shell({
           {items.map((n) => (
             <Link key={n.key} href={n.href} aria-current={n.key === active ? "page" : undefined}>
               <Icon name={n.icon} size={20} />
-              {n.label}
+              {navLabel(n.key, n.label, m?.segment)}
               {n.key === "nabiz" && live.length > 0 && <span className={styles.liveDot} aria-label="etkin olay" />}
             </Link>
           ))}
@@ -168,7 +177,7 @@ export default function Shell({
                 <Icon name={n.icon} />
                 {n.key === "nabiz" && live.length > 0 && <span className={styles.liveDot} />}
               </span>
-              <span>{n.key === "saha" ? "Saha" : n.key === "panel" ? "Panel" : n.label}</span>
+              <span>{n.key === "saha" ? (m?.segment === "ev" ? "Tarama" : "Saha") : n.key === "panel" ? "Panel" : navLabel(n.key, n.label, m?.segment)}</span>
             </Link>
           ))}
           <Link href="/profil" aria-current={active === "profil" || active === "ekip" || active === "kurum" ? "page" : undefined}>

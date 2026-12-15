@@ -2,7 +2,7 @@
 // Tam liste (200+ madde) bu yapıya eklenerek büyür; madde id'leri asla değiştirilmez,
 // kaldırılan madde "retired" listesine taşınır ki eski raporlar bozulmasın.
 
-import type { Area, AreaId, ChecklistItem, SegmentId } from "./types";
+import type { Area, AreaId, ChecklistItem, Scale, SegmentId } from "./types";
 import { areaNameFor, variant } from "./variants";
 
 const ALL: SegmentId[] = ["okul", "kurum", "kobi", "ev"];
@@ -141,12 +141,28 @@ export const ITEM_BY_ID: Record<string, ChecklistItem> = Object.fromEntries(
 export const AREA_BY_ID = Object.fromEntries(AREAS.map((a) => [a.id, a])) as Record<AreaId, Area>;
 
 /** Maddenin o kurum türündeki hâli: soru ve dayanak kurumun diliyle. */
+/** Kurum türüne göre önerilen olasılık × şiddet. Evde hesap güvenliği önemlidir ama duman dedektörünün önüne geçmez. */
+const SCALE: Partial<Record<SegmentId, Record<string, [Scale, Scale]>>> = {
+  ev: { "siber.02": [3, 4] },
+};
+
+/** Okul dışında okul kelimesi geçmesin diye küçük metin düzeltmeleri. */
+const TEXT_FIX: [RegExp, string][] = [
+  [/\(öğrenci, çalışan, müşteri\)/, "(çalışan, müşteri)"],
+];
+
 export function itemFor(id: string, segment: SegmentId): ChecklistItem | undefined {
   const base = ITEM_BY_ID[id];
   if (!base) return undefined;
   const v = variant(id, segment);
-  const basis = v?.basis ?? (segment !== "okul" && base.basis.startsWith("MEB") ? "Tesis güvenliği iyi uygulamaları" : base.basis);
-  return v ? { ...base, question: v.question, basis } : { ...base, basis };
+  let basis =
+    v?.basis ??
+    (segment !== "okul" && /MEB/.test(base.basis) ? (base.basis.startsWith("MEB") ? "Tesis güvenliği iyi uygulamaları" : base.basis.replace(/ ve MEB [^,]*/, "")) : base.basis);
+  if (segment === "ev" && /İSG|6331|İşyeri/.test(basis) && !v?.basis) basis = "Ev kazalarını önleme önerileri";
+  let question = v?.question ?? base.question;
+  if (segment !== "okul") for (const [re, to] of TEXT_FIX) question = question.replace(re, to);
+  const sc = SCALE[segment]?.[id];
+  return { ...base, question, basis, ...(sc ? { defaultLikelihood: sc[0], defaultSeverity: sc[1] } : {}) };
 }
 
 export function itemsFor(segment: SegmentId): ChecklistItem[] {
@@ -159,4 +175,10 @@ export function areasFor(segment: SegmentId): Area[] {
 
 export function areaName(id: AreaId, segment: SegmentId): string {
   return areaNameFor(id, AREA_BY_ID[id].name, segment);
+}
+
+/** Alanın o kurum türündeki sıra numarası ("01"…): evde ve KOBİ'de olmayan alanlar atlanmaz, sıra kesintisiz akar. */
+export function areaNo(id: AreaId, segment: SegmentId): string {
+  const i = AREAS.filter((a) => a.segments.includes(segment)).findIndex((a) => a.id === id);
+  return String((i < 0 ? AREA_BY_ID[id].no : i + 1)).padStart(2, "0");
 }

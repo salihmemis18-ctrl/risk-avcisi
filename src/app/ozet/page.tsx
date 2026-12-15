@@ -42,7 +42,7 @@ export default function OzetPage() {
           <article className={s.page}>
             <header className={s.head}>
               <div>
-                <span className="label">Yönetici özeti · {fmtDateLong(today.toISOString())}</span>
+                <span className="label">{t.summary} · {fmtDateLong(today.toISOString())}</span>
                 <h1>{org?.name ?? m.orgName}</h1>
                 <p className={s.scope}>{p.sites} {t.site}{rows.some((r) => r.site.headcount) ? ` · ${rows.reduce((n, r) => n + (r.site.headcount ?? 0), 0).toLocaleString("tr-TR")} kişi` : ""}</p>
               </div>
@@ -52,7 +52,7 @@ export default function OzetPage() {
               </div>
             </header>
             <PageHelp id="ozet">
-              <p>Tüm yerlerinizin tek sayfalık özeti: genel durum, en acil işler, en zayıf alanlar. Yönetim kuruluna ya da müdüre vermek için <b>PDF</b>, bulgu listesini Excel'de açmak için <b>Excel'e aktar</b> düğmesini kullanın.</p>
+              <p>Tüm {t.sites} için tek sayfalık özet: genel durum, en acil işler, en zayıf alanlar. {m.segment === "ev" ? "Saklamak ya da aileyle paylaşmak" : m.segment === "kobi" ? "Saklamak ya da ortağınıza, sigortacınıza vermek" : "Yönetim kuruluna ya da müdüre vermek"} için <b>PDF</b>, bulgu listesini Excel'de açmak için <b>Excel'e aktar</b> düğmesini kullanın.</p>
             </PageHelp>
 
             <p className={s.verdict}>{verdict(p, t.site)}</p>
@@ -65,7 +65,7 @@ export default function OzetPage() {
             </section>
 
             <section className={s.block}>
-              <h2>{t.Sites}, en zayıftan güçlüye</h2>
+              <h2>{p.sites > 1 ? `${t.Sites}, en zayıftan güçlüye` : t.Site}</h2>
               <table className={s.table}>
                 <thead>
                   <tr><th>{t.Site}</th><th>Puan</th><th>Seviye</th><th>Kritik</th><th>Yüksek</th><th>Son tatbikat</th></tr>

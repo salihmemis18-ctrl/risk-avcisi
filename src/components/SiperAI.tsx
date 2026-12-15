@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { postAI, streamAI } from "./ai-client";
 import s from "./ai.module.css";
+import type { SegmentId } from "@/core/types";
 
 // ---------------------------------------------------------------- küçük Markdown
 
@@ -50,21 +51,26 @@ function Thinking() {
 
 interface Msg { role: "user" | "assistant"; content: string }
 
-const SUGGEST = [
+const WHO: Record<SegmentId, string> = { okul: "Öğretmenlere ve velilere", kurum: "Çalışanlara", kobi: "Çalışanlarıma", ev: "Çocuklara ve aileye" };
+const suggestFor = (seg: SegmentId) => [
   "Bu ay ilk yapmam gereken 3 iş ne?",
   "Yangın çıksa en zayıf halkamız ne?",
   "Depremde bizi en çok ne zorlar?",
   "Az bütçeyle en çok neyi iyileştirebilirim?",
-  "Çalışanlara/velilere bu eksikleri nasıl anlatayım?",
+  `${WHO[seg]} bu eksikleri nasıl anlatayım?`,
 ];
 
-const DOCS = [
-  { kind: "plan", title: "Acil durum planı taslağı", desc: "Tarama sonucuna göre bölüm bölüm plan; bilinen eksikler dahil.", icon: "📋" },
-  { kind: "rapor", title: "Yönetici raporu", desc: "Yönetim kurulu ya da müdür için 1-2 sayfalık özet ve 30 günlük plan.", icon: "📊" },
-  { kind: "tatbikat", title: "Tatbikat senaryosu", desc: "Gerçek zayıf halkalarınızı sınayan, dakika dakika tatbikat akışı.", icon: "🎯" },
+const docsFor = (seg: SegmentId) => [
+  { kind: "plan", title: seg === "ev" ? "Aile afet planı taslağı" : "Acil durum planı taslağı", desc: "Tarama sonucuna göre bölüm bölüm plan; bilinen eksikler dahil.", icon: "📋" },
+  seg === "ev"
+    ? { kind: "rapor", title: "Aile özeti", desc: "Evin durumu, önce yapılacak işler ve 30 günlük plan; aileyle paylaşmak için.", icon: "📊" }
+    : { kind: "rapor", title: seg === "kobi" ? "İşletme raporu" : "Yönetici raporu", desc: seg === "kobi" ? "İşletme sahibi için 1-2 sayfalık özet ve 30 günlük plan." : "Yönetim kurulu ya da müdür için 1-2 sayfalık özet ve 30 günlük plan.", icon: "📊" },
+  { kind: "tatbikat", title: seg === "ev" ? "Aile tatbikatı" : "Tatbikat senaryosu", desc: "Gerçek zayıf halkalarınızı sınayan, dakika dakika tatbikat akışı.", icon: "🎯" },
 ] as const;
 
-export function Assistant({ context, initial }: { context: string; initial?: string }) {
+export function Assistant({ context, initial, segment = "okul" }: { context: string; initial?: string; segment?: SegmentId }) {
+  const SUGGEST = suggestFor(segment);
+  const DOCS = docsFor(segment);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);

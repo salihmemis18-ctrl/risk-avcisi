@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AREA_BY_ID, areaName, itemsFor } from "@/core/checklist";
+import { AREA_BY_ID, areaNo, areaName, areasFor, itemsFor } from "@/core/checklist";
 import { LEVEL_LABEL, riskLevel } from "@/core/scoring";
 import type { Answer, AnswerStatus, AreaId, Scale } from "@/core/types";
 import { getRepo } from "@/data";
@@ -10,13 +10,13 @@ import { useSiteData } from "@/components/useSiteData";
 import { shrinkPhoto } from "@/components/photo";
 import { HAZARD_LABEL, LEVEL_TR, pgaClass } from "@/core/hazards";
 import { useSelectedSite } from "@/components/session";
-import { ROLE_LABEL } from "@/core/permissions";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { useGuard } from "@/components/Shell";
 import { visibleSites } from "@/data/firebase-repo";
 import styles from "./saha.module.css";
 import { guideFor, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
-import { TERMS } from "@/core/terms";
+import { TERMS, roleLabel } from "@/core/terms";
+import { DEMO_ROLES_FOR } from "@/components/session";
 import { defaultBuilding, zoneOptions } from "@/core/building";
 import { PhotoCheck } from "@/components/SiperAI";
 
@@ -106,9 +106,13 @@ export default function SahaPage() {
     return (
       <main className={styles.screen}>
         <span className="label">Saha taraması</span>
-        <h1 className={styles.bigTitle}>Bu ekran değerlendirici içindir.</h1>
-        <p className="muted">Şu anki rolün: {ROLE_LABEL[m.role]}.{auth.demo ? " Tanıtımda rolü değiştirerek deneyebilirsin." : ""}</p>
-        {auth.demo && <button type="button" className="btn btn-ink" onClick={() => auth.setDemoRole("assessor")}>Değerlendirici olarak devam et</button>}
+        <h1 className={styles.bigTitle}>Taramayı {TERMS[m.segment].scanner} yapar.</h1>
+        <p className="muted">Şu anki rolün: {roleLabel(m.role, m.segment)}. Bir eksik gördüysen “Risk bildir” ile haber verebilirsin.{auth.demo ? " Tanıtımda rolü değiştirerek deneyebilirsin." : ""}</p>
+        {auth.demo && (
+          <button type="button" className="btn btn-ink" onClick={() => auth.setDemoRole(DEMO_ROLES_FOR[m.segment].includes("assessor") ? "assessor" : "org_admin")}>
+            {roleLabel(DEMO_ROLES_FOR[m.segment].includes("assessor") ? "assessor" : "org_admin", m.segment)} olarak devam et
+          </button>
+        )}
         <Link href="/panel">Genel bakışa dön</Link>
       </main>
     );
@@ -117,7 +121,7 @@ export default function SahaPage() {
       <main className={styles.screen}>
         <span className="label">{data.site.name} · Saha taraması</span>
         <h1 className={styles.bigTitle}>Bu {TERMS[m.segment].site} için henüz tarama yok.</h1>
-        <p className="muted">Tarama, {m.segment === "ev" ? "evinizi" : "binanızı"} 12 alanda soru soru gezdirir. Yaklaşık 45–60 dakika sürer; istediğiniz zaman bırakıp kaldığınız yerden devam edebilirsiniz.</p>
+        <p className="muted">Tarama, {m.segment === "ev" ? "evinizi" : "binanızı"} {areasFor(m.segment).length} alanda, {itemsFor(m.segment).length} soruyla gezdirir. Yaklaşık {Math.round(itemsFor(m.segment).length * 0.8 / 5) * 5}–{Math.round(itemsFor(m.segment).length * 1.1 / 5) * 5} dakika sürer; istediğiniz zaman bırakıp kaldığınız yerden devam edebilirsiniz.</p>
         <button
           type="button"
           className="btn btn-signal"
@@ -220,7 +224,7 @@ export default function SahaPage() {
               return (
                 <li key={a}>
                   <button type="button" className={`${styles.areaCard} ${styles[state]}`} onClick={() => openArea(a)}>
-                    <span className={styles.areaNo}>{String(AREA_BY_ID[a].no).padStart(2, "0")}</span>
+                    <span className={styles.areaNo}>{areaNo(a, m.segment)}</span>
                     <b>{areaName(a, m.segment)}</b>
                     <span className={styles.areaBar}><span style={{ width: `${(done / inA.length) * 100}%` }} /></span>
                     <span className={styles.areaMeta}>
@@ -340,7 +344,7 @@ export default function SahaPage() {
           <span className="label">%{pct} · {answeredCount}/{items.length}</span>
         </div>
         <div className={styles.areaTitle}>
-          <span className={styles.areaNo}>{String(AREA_BY_ID[item.area].no).padStart(2, "0")}</span>
+          <span className={styles.areaNo}>{areaNo(item.area, m.segment)}</span>
           <b>{areaName(item.area, m.segment)}</b>
           <span className="m">Soru {posInArea}/{inArea.length}</span>
         </div>

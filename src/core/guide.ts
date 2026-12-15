@@ -411,5 +411,9 @@ export const SEVERITY_TEXT = ["", "Çok hafif: küçük aksaklık", "Hafif: basi
 /** Kurum türüne göre rehber: şirket ve ev için yazılmış metin varsa o, yoksa ana metin. */
 export function guideFor(itemId: string, segment: SegmentId): ItemGuide | undefined {
   const v = variant(itemId, segment);
-  return v ? { look: v.look, ok: v.ok, partial: v.partial, bad: v.bad } : GUIDE[itemId];
+  if (v) return { look: v.look, ok: v.ok, partial: v.partial, bad: v.bad };
+  const g = GUIDE[itemId];
+  if (!g || segment === "okul") return g;
+  const fix = (t: string) => t.replace("Öğrenci, personel ya da müşteri", "Personel ya da müşteri");
+  return { look: fix(g.look), ok: fix(g.ok), partial: fix(g.partial), bad: fix(g.bad) };
 }

@@ -20,7 +20,7 @@ export default function KurumPage() {
   const { demo } = useAuth();
   return (
     <Shell active="kurum">
-      {(m) => (!allowed(m, "org.manage") ? <Redirect to="/profil" /> : demo ? <div className={s.empty}><b>Kurum ayarları canlı sürümde</b>Demo modunda değiştirilemez.</div> : <Kurum m={m} />)}
+      {(m) => (!allowed(m, "org.manage") ? <Redirect to="/profil" /> : demo ? <div className={s.empty}><b>{m.segment === "ev" ? "Aile ayarları" : `${TERMS[m.segment].Org} ayarları`} canlı sürümde</b>Demo modunda değiştirilemez.</div> : <Kurum m={m} />)}
     </Shell>
   );
 }

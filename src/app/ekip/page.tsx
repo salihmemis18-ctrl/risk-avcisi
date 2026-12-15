@@ -33,7 +33,7 @@ export default function EkipPage() {
         !allowed(m, "team.manage") ? (
           <Redirect to="/profil" />
         ) : demo ? (
-          <div className={s.empty}><b>Ekip yönetimi canlı sürümde</b>Demo modunda davet gönderilemez.</div>
+          <div className={s.empty}><b>{m.segment === "ev" ? "Aile üyelerini davet etmek" : "Ekip yönetimi"} canlı sürümde</b>Demo modunda davet gönderilemez.</div>
         ) : (
           <Ekip m={m} />
         )
@@ -72,18 +72,27 @@ function Ekip({ m }: { m: Membership }) {
     <>
       {toast}
       <header className={s.head}>
-        <span className="eyebrow">Ekip</span>
+        <span className="eyebrow">{TERMS[m.segment].Team}</span>
         <h1>Kim ne görecek, sen belirle.</h1>
         <p>Kişiyi e-postasıyla davet et; o e-postayla hesap açıp doğruladığında kendiliğinden ekibe katılır.</p>
       </header>
       <PageHelp id="ekip">
               <p>Uygulamayı kullanacak kişileri buradan davet edin ve her birine rol verin:</p>
-              <ul>
-                <li><b>Yönetici:</b> her şeyi görür, iş atar, onaylar.</li>
-                <li><b>Değerlendirici:</b> saha taramasını yapar.</li>
-                <li><b>Çalışan ya da aile üyesi:</b> kendisine atanan işleri görür, risk bildirir, Nabız'da durumunu söyler.</li>
-              </ul>
-              <p>Emin değilseniz herkesi en sınırlı rolle (çalışan ya da aile üyesi) ekleyin; rolü sonra değiştirebilirsiniz.</p>
+              {m.segment === "ev" ? (
+                <ul>
+                  <li><b>Aile üyesi:</b> evdeki işleri görür, risk bildirir, olay anında “iyiyim” der ve ailenin durumunu görür.</li>
+                  <li><b>Yakın:</b> başka şehirdeki akraba; yalnızca olay anında ailenin durumunu görür, kendisi de bildirebilir.</li>
+                </ul>
+              ) : (
+                <ul>
+                  <li><b>{roleLabel("org_admin", m.segment)}:</b> her şeyi görür, iş atar, onaylar.</li>
+                  <li><b>{roleLabel("site_admin", m.segment)}:</b> kendi {TERMS[m.segment].site} işlerini yürütür, Nabız'ı başlatır.</li>
+                  <li><b>{roleLabel("assessor", m.segment)}:</b> saha taramasını yapar.</li>
+                  <li><b>{roleLabel("staff", m.segment)}:</b> kendisine atanan işleri görür, risk bildirir, Nabız'da durumunu söyler.</li>
+                  <li><b>{roleLabel("guardian", m.segment)}:</b> yalnızca olay anında yakınının durumunu görür.</li>
+                </ul>
+              )}
+              <p>Emin değilseniz herkesi en sınırlı rolle ({roleLabel("staff", m.segment).toLocaleLowerCase("tr")}) ekleyin; rolü sonra değiştirebilirsiniz.</p>
             </PageHelp>
 
       {err && <p className={s.err}>{err}</p>}

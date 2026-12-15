@@ -26,7 +26,7 @@ function Profil({ m }: { m: Membership }) {
   const links: { href: string; icon: IconName; label: string; show: boolean }[] = [
     { href: "/ekip", icon: "team", label: "Ekip ve davetler", show: allowed(m, "team.manage") },
     { href: "/kurum", icon: "building", label: m.segment === "ev" ? "Aile ve ev" : `${TERMS[m.segment].Org} ve ${TERMS[m.segment].sites}`, show: allowed(m, "org.manage") },
-    { href: "/ozet", icon: "doc", label: "Yönetici özeti (PDF, Excel)", show: allowed(m, "report.view") },
+    { href: "/ozet", icon: "doc", label: `${TERMS[m.segment].summary} (PDF, Excel)`, show: allowed(m, "report.view") },
     { href: "/rapor", icon: "doc", label: "Rapor", show: allowed(m, "report.view") },
     { href: "/kayit", icon: "clock", label: "İşlem kaydı", show: allowed(m, "org.manage") },
     { href: "/eylemler", icon: "check", label: "Eylemler", show: allowed(m, "finding.view") },

@@ -41,3 +41,11 @@
   .table tr { break-inside: avoid; }
   .method, .sign { break-inside: avoid; }
 }
+
+/* Dar ekranda geniş tablo kendi içinde kayar, sayfa taşmaz. */
+@media (max-width: 640px) {
+  .table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+}
+@media print {
+  .table { display: table; overflow: visible; }
+}

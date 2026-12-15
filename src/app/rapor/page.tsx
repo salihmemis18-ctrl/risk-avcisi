@@ -1,6 +1,6 @@
 "use client";
 
-import { AREA_BY_ID, CHECKLIST_VERSION, areaName, itemFor } from "@/core/checklist";
+import { AREA_BY_ID, areaNo, CHECKLIST_VERSION, areaName, itemFor } from "@/core/checklist";
 import { CERT_LABEL, CERT_NOTE, isOverdue, LEVEL_LABEL } from "@/core/scoring";
 import type { RiskLevel } from "@/core/types";
 import { getRepo } from "@/data";
@@ -106,7 +106,7 @@ export default function RaporPage() {
                 <tbody>
                   {s.scores.map((a) => (
                     <tr key={a.area}>
-                      <td>{String(AREA_BY_ID[a.area].no).padStart(2, "0")} {areaName(a.area, m.segment)}</td>
+                      <td>{areaNo(a.area, m.segment)} {areaName(a.area, m.segment)}</td>
                       <td className={`m ${styles.num}`}>{a.score ?? "—"}</td>
                       <td className={styles.barCol}><div className={`bar ${a.score !== null && a.score < 75 ? "low" : ""}`}><div style={{ width: `${a.score ?? 0}%` }} /></div></td>
                       <td className={`m ${styles.num}`}>{a.answered}/{a.total}</td>
@@ -177,13 +177,13 @@ export default function RaporPage() {
               </p>
               <p>
                 Bu rapor belirtilen tarihteki saha gözlemine dayanır; resmi denetimlerin, yapı güvenliği incelemesinin veya iş güvenliği
-                uzmanı değerlendirmesinin yerine geçmez. Risk Avcısı, değerlendirdiği kurumlara ekipman satmaz.
+                uzmanı değerlendirmesinin yerine geçmez. Risk Avcısı, değerlendirdiği yerlere ekipman satmaz.
               </p>
             </section>
 
             <footer className={styles.sign}>
-              <div><span className="label">Değerlendirici</span><span className={styles.line} /></div>
-              <div><span className="label">Kurum yetkilisi</span><span className={styles.line} /></div>
+              <div><span className="label">{m.segment === "ev" ? "Taramayı yapan" : "Değerlendirici"}</span><span className={styles.line} /></div>
+              <div><span className="label">{m.segment === "ev" ? "Aile yöneticisi" : m.segment === "kobi" ? "İşletme sahibi" : `${TERMS[m.segment].Org} yetkilisi`}</span><span className={styles.line} /></div>
             </footer>
           </article>
         );

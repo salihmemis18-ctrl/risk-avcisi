@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { AREA_BY_ID, areaName, itemFor } from "@/core/checklist";
+import { AREA_BY_ID, areaNo, areaName, itemFor } from "@/core/checklist";
 import { CERT_LABEL, COST_LABEL, LEVEL_LABEL } from "@/core/scoring";
 import { analyzeChains, breakPlan, CHAINS, type ActiveChain } from "@/core/siper";
 import { optimize, runScenario, scenariosFor, COST_UNITS, type ScenarioResult, type LinkState } from "@/core/scenarios";
@@ -92,7 +92,7 @@ export default function SiperPage() {
             </nav>
 
             {tab === "genel" && <Overview row={row} segment={m.segment} go={setTab} ask={(q) => { setAskQ(q); setTab("asistan"); }} />}
-            {tab === "asistan" && <Assistant key={`${row.site.id}:${askQ ?? ""}`} context={context} initial={askQ} />}
+            {tab === "asistan" && <Assistant key={`${row.site.id}:${askQ ?? ""}`} context={context} initial={askQ} segment={m.segment} />}
             {tab === "analiz" && <Analysis row={row} segment={m.segment} />}
             {tab === "senaryo" && <Lab row={row} segment={m.segment} context={context} />}
             {tab === "tesis" && (
@@ -208,7 +208,7 @@ function AskHero({ ask }: { ask: (q: string) => void }) {
         <div className={styles.aiOrb} aria-hidden="true"><span /></div>
         <div>
           <b>SİPER Asistan&apos;a sorun <AiBadge /></b>
-          <small>“Bu ay ilk ne yapmalıyım?”, “Yangında en zayıf yerimiz neresi?” — kurumunuzun verisiyle cevaplar, plan ve rapor taslağı yazar.</small>
+          <small>“Bu ay ilk ne yapmalıyım?”, “Yangında en zayıf yerimiz neresi?” — kendi tarama verinizle cevaplar, plan ve rapor taslağı yazar.</small>
         </div>
         <div className={aiStyles.heroAsk}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sorunuzu yazın…" aria-label="SİPER Asistan'a soru" maxLength={500} />
@@ -253,7 +253,7 @@ function Overview({ row, segment, go, ask }: { row: SiteRow; segment: SegmentId;
         <div className={styles.card}>
           <div className={styles.cardHead}><b>Dijital tesis</b><button type="button" onClick={() => go("tesis")}>Aç →</button></div>
           <MiniBuilding row={row} segment={segment} onOpen={() => go("tesis")} />
-          <p className={styles.small}>{building ? "Eksikler blok ve katlarına göre renkli." : "Örnek yerleşim. Dijital tesis bölümünden kendi binanızı tanımlayın."}</p>
+          <p className={styles.small}>{building ? (segment === "ev" ? "Eksikler odalarına göre renkli." : "Eksikler blok ve katlarına göre renkli.") : "Örnek yerleşim. Dijital tesis bölümünden kendi binanızı tanımlayın."}</p>
         </div>
         <div className={styles.card}>
           <div className={styles.cardHead}><b>Risk dağılımı</b><Link href="/eylemler">Tüm riskler →</Link></div>
@@ -314,7 +314,7 @@ function Overview({ row, segment, go, ask }: { row: SiteRow; segment: SegmentId;
             <li>{CHAINS.length} risk zinciri kontrol edildi, {chains.length} tanesi açık</li>
             <li>{opt.steps.length} iyileştirme önerisi sıralandı</li>
           </ul>
-          <Link href="/ozet" className="btn btn-ink">Yönetici özeti ve PDF</Link>
+          <Link href="/ozet" className="btn btn-ink">{TERMS[segment].summary} ve PDF</Link>
         </div>
       </section>
     </>
@@ -334,7 +334,7 @@ function Analysis({ row, segment }: { row: SiteRow; segment: SegmentId }) {
         <ul className={styles.bars}>
           {[...scores].sort((a, b) => (a.score ?? 101) - (b.score ?? 101)).map((sc) => (
             <li key={sc.area}>
-              <span className={styles.barName}>{String(AREA_BY_ID[sc.area].no).padStart(2, "0")} {areaName(sc.area, segment)}</span>
+              <span className={styles.barName}>{areaNo(sc.area, segment)} {areaName(sc.area, segment)}</span>
               <span className={styles.barTrack}><span style={{ width: `${sc.score ?? 0}%`, background: pctColor(sc.score) }} /></span>
               <span className={styles.barVal}>{sc.score === null ? "taranmadı" : sc.score}</span>
             </li>
