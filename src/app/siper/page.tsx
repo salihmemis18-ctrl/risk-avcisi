@@ -12,6 +12,9 @@ import Shell from "@/components/Shell";
 import { EmptyOrg, Redirect } from "@/components/EmptyOrg";
 import { PageHelp } from "@/components/Guide";
 import { MiniBuilding, Model } from "@/components/BuildingModel";
+import { AiBadge, Assistant, ScenarioStory } from "@/components/SiperAI";
+import aiStyles from "@/components/ai.module.css";
+import { buildContext, scenarioText } from "@/core/ai-context";
 import { visibleSites } from "@/data/firebase-repo";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { useSelectedSite } from "@/components/session";
@@ -20,6 +23,7 @@ import styles from "./siper.module.css";
 
 const TABS = [
   { id: "genel", label: "Genel bakış" },
+  { id: "asistan", label: "✦ SİPER Asistan" },
   { id: "analiz", label: "Güvenlik analizi" },
   { id: "senaryo", label: "Senaryo laboratuvarı" },
   { id: "tesis", label: "Dijital tesis" },
@@ -34,6 +38,7 @@ export default function SiperPage() {
   const { org, rows, error, loaded, reload } = useOrgData(membership?.orgId, membership ? visibleSites(membership) : undefined);
   const [selected, setSelected] = useSelectedSite();
   const [tab, setTabState] = useState<Tab>("genel");
+  const [askQ, setAskQ] = useState<string | undefined>();
 
   useEffect(() => {
     const read = () => {
@@ -58,6 +63,10 @@ export default function SiperPage() {
         if (loaded && rows.length === 0) return <EmptyOrg m={m} />;
         const row = rows.find((r) => r.site.id === selected) ?? rows[0];
         if (!org || !row) return <p className="muted">Yükleniyor…</p>;
+        const context = buildContext({
+          orgName: org.name, segment: m.segment, site: row.site, assessment: row.assessment, evidence: row.evidence,
+          findings: row.s.findings, overall: row.s.overall, cert: row.s.cert.level, progress: row.s.progress, scores: row.s.scores,
+        });
         return (
           <div className={styles.wrap}>
             <header className={styles.hero}>
@@ -82,9 +91,10 @@ export default function SiperPage() {
               ))}
             </nav>
 
-            {tab === "genel" && <Overview row={row} segment={m.segment} go={setTab} />}
+            {tab === "genel" && <Overview row={row} segment={m.segment} go={setTab} ask={(q) => { setAskQ(q); setTab("asistan"); }} />}
+            {tab === "asistan" && <Assistant key={`${row.site.id}:${askQ ?? ""}`} context={context} initial={askQ} />}
             {tab === "analiz" && <Analysis row={row} segment={m.segment} />}
-            {tab === "senaryo" && <Lab row={row} segment={m.segment} />}
+            {tab === "senaryo" && <Lab row={row} segment={m.segment} context={context} />}
             {tab === "tesis" && (
               <>
                 <PageHelp id="bina">
@@ -190,7 +200,26 @@ function Kpi({ label, value, sub, hot, onClick }: { label: string; value: number
 
 // ---------------------------------------------------------------- genel bakış
 
-function Overview({ row, segment, go }: { row: SiteRow; segment: SegmentId; go: (t: Tab) => void }) {
+function AskHero({ ask }: { ask: (q: string) => void }) {
+  const [q, setQ] = useState("");
+  return (
+    <section className={`${styles.card} ${aiStyles.glow}`}>
+      <form className={aiStyles.hero} onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }}>
+        <div className={styles.aiOrb} aria-hidden="true"><span /></div>
+        <div>
+          <b>SİPER Asistan&apos;a sorun <AiBadge /></b>
+          <small>“Bu ay ilk ne yapmalıyım?”, “Yangında en zayıf yerimiz neresi?” — kurumunuzun verisiyle cevaplar, plan ve rapor taslağı yazar.</small>
+        </div>
+        <div className={aiStyles.heroAsk}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sorunuzu yazın…" aria-label="SİPER Asistan'a soru" maxLength={500} />
+          <button type="submit" className="btn btn-signal" disabled={!q.trim()}>Sor</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function Overview({ row, segment, go, ask }: { row: SiteRow; segment: SegmentId; go: (t: Tab) => void; ask: (q: string) => void }) {
   const { chains, scen, open, dist, opt } = useAnalysis(row, segment);
   const s = row.s;
   const critical = open.filter((f) => f.level === "kritik").length;
@@ -201,6 +230,7 @@ function Overview({ row, segment, go }: { row: SiteRow; segment: SegmentId; go: 
   const building = !!row.site.building;
   return (
     <>
+      <AskHero ask={ask} />
       <section className={styles.kpis}>
         <div className={styles.scoreCard}>
           <span className="label">Genel güvenlik puanı</span>
@@ -366,7 +396,7 @@ function Chain({ c, segment }: { c: ActiveChain; segment: SegmentId }) {
 
 // ---------------------------------------------------------------- senaryo laboratuvarı
 
-function Lab({ row, segment }: { row: SiteRow; segment: SegmentId }) {
+function Lab({ row, segment, context }: { row: SiteRow; segment: SegmentId; context: string }) {
   const { scen } = useAnalysis(row, segment);
   const [sel, setSel] = useState(scen[0]?.scenario.id);
   const [shown, setShown] = useState(99);
@@ -393,7 +423,10 @@ function Lab({ row, segment }: { row: SiteRow; segment: SegmentId }) {
           </li>
         ))}
       </ul>
-      <ScenarioView r={cur} segment={segment} shown={shown} onPlay={play} />
+      <div className={styles.labMain}>
+        <ScenarioView r={cur} segment={segment} shown={shown} onPlay={play} />
+        <ScenarioStory scenario={scenarioText(cur)} context={context} />
+      </div>
     </div>
   );
 }

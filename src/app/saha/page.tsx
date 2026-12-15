@@ -18,6 +18,7 @@ import styles from "./saha.module.css";
 import { guideFor, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
 import { TERMS } from "@/core/terms";
 import { defaultBuilding, zoneOptions } from "@/core/building";
+import { PhotoCheck } from "@/components/SiperAI";
 
 /** Ana üç cevap: büyük düğmeler. */
 const MAIN: { id: AnswerStatus; label: string; icon: string; key: "ok" | "partial" | "bad"; fallback: string }[] = [
@@ -395,6 +396,19 @@ export default function SahaPage() {
           />
         </label>
         {photo && <button type="button" className={styles.textBtn} onClick={() => setPhoto(undefined)}>Fotoğrafı kaldır</button>}
+        {photo && (
+          <PhotoCheck
+            photo={photo}
+            question={item.question}
+            look={guide?.look ?? ""}
+            onApply={(v) => {
+              if (v.durum === "belirsiz") return;
+              if (v.not) setNote(v.not);
+              setStatus(v.durum);
+              if (v.durum === "uygun") window.setTimeout(() => void save("uygun"), 400);
+            }}
+          />
+        )}
       </div>
 
       <section aria-label="Cevap">
