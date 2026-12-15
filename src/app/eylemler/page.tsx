@@ -139,7 +139,7 @@ function FindingRow({ f, m, chains, by, byUid, onSave }: { f: Finding; m: Member
           <strong>{f.title}</strong>
           <span className="muted">{areaName(f.area, m.segment)}{f.zone ? ` · ${f.zone}` : ""} · Soru: {f.question}</span>
           {chains && chains.length > 0 && (
-            <Link href="/siper" className={styles.chainTag}>
+            <Link href="/siper#analiz" className={styles.chainTag}>
               {chains.length === 1 ? `Risk zinciri: ${chains[0].name}` : `${chains.length} risk zincirinde halka`} →
             </Link>
           )}

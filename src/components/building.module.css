@@ -70,3 +70,8 @@
   .blocks { flex-wrap: wrap; align-items: stretch; }
   .block { flex: 1 1 40% !important; justify-content: flex-end; }
 }
+.mini { width: 100%; background: none; border: none; padding: 8px 4px 0; cursor: pointer; display: flex; flex-direction: column; gap: 2px; color: var(--ink); font: inherit; }
+.miniBlocks { display: flex; gap: 8px; align-items: flex-end; }
+.miniBlock { flex: 1 1 0; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.miniBlock small { font-size: 11px; color: var(--muted-2); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 3px; }
+.miniCell { height: 26px; border-radius: 4px; background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.07) 0 8px, transparent 8px 13px); }

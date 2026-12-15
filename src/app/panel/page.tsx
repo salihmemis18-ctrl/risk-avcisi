@@ -161,7 +161,7 @@ export default function PanelPage() {
                   <p className={styles.quick}>
                     <span>
                       <b className="m">{ch.length}</b> risk zinciri açık{ch[0].level === "kritik" ? `, en tehlikelisi: ${ch[0].def.name.toLocaleLowerCase("tr")}` : ""}.
-                      {" "}<b className="m">{plan.length}</b> işle hepsi kırılır. <Link href="/siper">Risk zincirlerine git →</Link>
+                      {" "}<b className="m">{plan.length}</b> işle hepsi kırılır. <Link href="/siper#analiz">SİPER analizine git →</Link>
                     </span>
                   </p>
                 );

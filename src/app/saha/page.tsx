@@ -199,7 +199,7 @@ export default function SahaPage() {
               <p>Bütün sorular cevaplandı. Bulunan {problemCount} eksik Eylemler&apos;e iş olarak düştü.</p>
               <div className={styles.row}>
                 <Link href="/eylemler" className="btn btn-signal">Eksiklere sorumlu ata</Link>
-                <Link href="/bina" className="btn">Bina modelinde gör</Link>
+                <Link href="/siper#tesis" className="btn">Dijital tesiste gör</Link>
                 <Link href="/rapor" className="btn">Rapor</Link>
               </div>
             </div>

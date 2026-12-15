@@ -82,7 +82,7 @@ export function guidePath(x: PathInput): PathStep[] {
       title: "Risk zincirlerini kır",
       why: "Bazı eksikler bir araya gelince büyük tehlike olur (ör. kilitli çıkış + yanmayan acil ışık). Önce bunları bozun.",
       how: `${x.activeChains} zincir açık. Risk zincirleri sayfası en az işle hangi sırayla kırılacağını gösterir.`,
-      href: "/siper",
+      href: "/siper#analiz",
       cta: "Kırma sırasını gör",
       done: scanned && x.activeChains === 0,
       need: "finding.view",
