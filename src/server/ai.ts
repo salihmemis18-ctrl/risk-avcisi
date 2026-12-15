@@ -3,9 +3,13 @@ import "server-only";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 /** Hızlı ve ucuz: sohbet, fotoğraf, senaryo. Sırayla denenir; ücretsiz kademede erişilemeyen atlanır. */
-export const MODEL_FAST = ["anthropic/claude-haiku-5.5", "google/gemini-3-flash", "google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"];
+// Vercel ücretsiz kademesinde Claude ve Gemini 3 kapalı; Gemini 2.5 açık. Kredi alınırsa Claude başa yazılabilir.
+export const MODEL_FAST = ["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"];
 /** Uzun ve özenli metin: plan ve rapor taslağı. */
-export const MODEL_WRITER = ["anthropic/claude-sonnet-5.5", "google/gemini-3-flash", "google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"];
+export const MODEL_WRITER = ["google/gemini-2.5-flash", "google/gemini-2.5-flash-lite"];
+
+/** Gemini'nin "düşünme" adımı yazma payını tüketmesin. */
+export const NO_THINKING = { google: { thinkingConfig: { thinkingBudget: 0 } } };
 
 /** Hesabın erişemediği modeller (sunucu örneği boyunca hatırlanır). */
 const blocked = new Set<string>();

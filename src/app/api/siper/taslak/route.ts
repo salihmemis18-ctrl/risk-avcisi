@@ -1,6 +1,6 @@
 // Plan ve rapor taslağı (akış). Taslaktır: yetkili kişi gözden geçirip onaylar.
 import { streamText } from "ai";
-import { aiError, BASE_RULES, streamWithModels, caller, clip, json, limited, MODEL_FAST, MODEL_WRITER } from "@/server/ai";
+import { aiError, BASE_RULES, streamWithModels, caller, clip, json, limited, MODEL_FAST, MODEL_WRITER, NO_THINKING } from "@/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -24,7 +24,8 @@ export async function POST(req: Request) {
       model,
       instructions: `${BASE_RULES}\n\n${KINDS[kind]}\n\nKURUM VERİSİ:\n${clip(body?.context)}`,
       prompt: "Taslağı şimdi yaz.",
-      maxOutputTokens: c.demo ? 1800 : 3500,
+      providerOptions: NO_THINKING,
+      maxOutputTokens: c.demo ? 2500 : 5000,
     }));
   } catch (e) {
     return aiError(e);

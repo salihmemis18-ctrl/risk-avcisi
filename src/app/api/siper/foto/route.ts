@@ -1,7 +1,7 @@
 // Fotoğraftan risk tespiti: değerlendiriciye öneri verir, kararı o verir.
 import { generateText, Output } from "ai";
 import { z } from "zod";
-import { aiError, BASE_RULES, caller, json, limited, MODEL_FAST, withModels } from "@/server/ai";
+import { aiError, BASE_RULES, caller, json, limited, MODEL_FAST, withModels, NO_THINKING } from "@/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -42,7 +42,8 @@ export async function POST(req: Request) {
         },
       ],
       output: Output.object({ schema }),
-      maxOutputTokens: 600,
+      providerOptions: NO_THINKING,
+      maxOutputTokens: 1200,
     }));
     return json(output);
   } catch (e) {
