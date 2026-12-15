@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AREA_BY_ID, areaName, itemsFor } from "@/core/checklist";
 import { LEVEL_LABEL, riskLevel } from "@/core/scoring";
-import type { Answer, AnswerStatus, Scale } from "@/core/types";
+import type { Answer, AnswerStatus, AreaId, Scale } from "@/core/types";
 import { getRepo } from "@/data";
 import { useSiteData } from "@/components/useSiteData";
 import { shrinkPhoto } from "@/components/photo";
@@ -19,15 +19,27 @@ import { guideFor, LIKELIHOOD_TEXT, SEVERITY_TEXT } from "@/core/guide";
 import { TERMS } from "@/core/terms";
 import { defaultBuilding, zoneOptions } from "@/core/building";
 
-const STATUSES: { id: AnswerStatus; label: string; key?: "ok" | "partial" | "bad"; fallback: string }[] = [
-  { id: "uygun", label: "Uygun", key: "ok", fallback: "Her şey olması gerektiği gibi." },
-  { id: "kismen", label: "Kısmen", key: "partial", fallback: "Var ama eksik ya da her zaman uygulanmıyor." },
-  { id: "uygun_degil", label: "Uygun değil", key: "bad", fallback: "Yok ya da açık bir tehlike var." },
-  { id: "kapsam_disi", label: "Bu madde burada geçerli değil", fallback: "Bu kurumda böyle bir şey yok ya da madde buraya uymuyor. Puana girmez." },
-  { id: "kontrol_edilemedi", label: "Şu an kontrol edemedim", fallback: "Oda kilitli, belge yanında yok gibi. Nedenini yaz; madde açık kalır, sonra tekrar bakılır." },
+/** Ana üç cevap: büyük düğmeler. */
+const MAIN: { id: AnswerStatus; label: string; icon: string; key: "ok" | "partial" | "bad"; fallback: string }[] = [
+  { id: "uygun", label: "Uygun", icon: "✓", key: "ok", fallback: "Her şey olması gerektiği gibi." },
+  { id: "kismen", label: "Kısmen", icon: "◐", key: "partial", fallback: "Var ama eksik ya da her zaman uygulanmıyor." },
+  { id: "uygun_degil", label: "Uygun değil", icon: "✕", key: "bad", fallback: "Yok ya da açık bir tehlike var." },
 ];
 
+const STATUS_SHORT: Record<AnswerStatus, string> = {
+  uygun: "Uygun",
+  kismen: "Kısmen",
+  uygun_degil: "Uygun değil",
+  kapsam_disi: "Geçerli değil",
+  kontrol_edilemedi: "Bakılamadı",
+};
+
 const SCALE: Scale[] = [1, 2, 3, 4, 5];
+
+/** Yeri olan alanlar: bu alanlardaki eksik için "Nerede?" sorulur. Plan, siber, koruma gibi alanlar bina genelidir. */
+const PLACE_AREAS = new Set<AreaId>(["bina", "erisim", "yangin", "afet", "teknik", "saglik"] as AreaId[]);
+
+type View = { kind: "harita" } | { kind: "soru" } | { kind: "alanBitti"; area: AreaId } | { kind: "bitti" };
 
 function useOnline() {
   const [online, setOnline] = useState(true);
@@ -44,6 +56,9 @@ function useOnline() {
   return online;
 }
 
+const isDone = (a?: Answer) => !!a && a.status !== "kontrol_edilemedi";
+const isProblem = (a?: Answer) => a?.status === "kismen" || a?.status === "uygun_degil";
+
 export default function SahaPage() {
   const auth = useAuth();
   const m = useGuard();
@@ -51,21 +66,13 @@ export default function SahaPage() {
   const { data, error, setData, reload } = useSiteData(m?.orgId, selected, m ? visibleSites(m) : undefined);
   const online = useOnline();
   const items = useMemo(() => (data?.assessment ? itemsFor(data.assessment.segment) : []), [data?.assessment?.segment]);
-  const [index, setIndex] = useState<number | null>(null);
-  const openedFor = useRef<string | null>(null);
+  const areas = useMemo(() => Array.from(new Set(items.map((i) => i.area))), [items]);
+  const [index, setIndex] = useState(0);
+  const [view, setView] = useState<View>({ kind: "harita" });
+  const [toast, setToast] = useState<{ text: string; back: number } | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
 
-  // İlk açılışta ilk cevaplanmamış maddeye git.
-  useEffect(() => {
-    // İlk açılışta ve kampüs ya da tarama değişince ilk cevaplanmamış maddeye git.
-    const key = data?.assessment ? `${data.site.id}:${data.assessment.id}` : null;
-    if (!data?.assessment || !key || openedFor.current === key) return;
-    openedFor.current = key;
-    const answers = data.assessment.answers;
-    const first = items.findIndex((i) => !answers[i.id] || answers[i.id].status === "kontrol_edilemedi");
-    setIndex(first === -1 ? 0 : first);
-  }, [data, items]);
-
-  const item = index === null ? undefined : items[index];
+  const item = items[index];
   const saved = item && data?.assessment ? data.assessment.answers[item.id] : undefined;
 
   const [status, setStatus] = useState<AnswerStatus | null>(null);
@@ -74,8 +81,9 @@ export default function SahaPage() {
   const [note, setNote] = useState("");
   const [zone, setZone] = useState("");
   const [photo, setPhoto] = useState<string | undefined>();
+  const [tune, setTune] = useState(false);
 
-  // Madde değişince taslağı kayıtlı cevaptan ya da varsayılandan doldur.
+  // Soru değişince taslağı kayıtlı cevaptan ya da önerilen değerlerden doldur.
   useEffect(() => {
     if (!item) return;
     setStatus(saved?.status ?? null);
@@ -84,8 +92,12 @@ export default function SahaPage() {
     setNote(saved?.note ?? "");
     setZone(saved?.zone ?? "");
     setPhoto(saved?.photo);
+    setTune(false);
+    window.scrollTo({ top: 0 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [item?.id]);
+  }, [item?.id, view.kind]);
+
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
 
   if (error) return <main className={styles.screen}><p>{error}</p></main>;
   if (!m) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
@@ -93,17 +105,18 @@ export default function SahaPage() {
     return (
       <main className={styles.screen}>
         <span className="label">Saha taraması</span>
-        <h1 style={{ fontSize: 26 }}>Bu ekran değerlendirici içindir.</h1>
-        <p className="muted">Şu anki rolün: {ROLE_LABEL[m.role]}.{auth.demo ? " Demoda rolü değiştirerek deneyebilirsin." : ""}</p>
+        <h1 className={styles.bigTitle}>Bu ekran değerlendirici içindir.</h1>
+        <p className="muted">Şu anki rolün: {ROLE_LABEL[m.role]}.{auth.demo ? " Tanıtımda rolü değiştirerek deneyebilirsin." : ""}</p>
         {auth.demo && <button type="button" className="btn btn-ink" onClick={() => auth.setDemoRole("assessor")}>Değerlendirici olarak devam et</button>}
-        <Link href="/panel">Panele dön</Link>
+        <Link href="/panel">Genel bakışa dön</Link>
       </main>
     );
   if (data && !data.assessment)
     return (
       <main className={styles.screen}>
         <span className="label">{data.site.name} · Saha taraması</span>
-        <h1 style={{ fontSize: 26 }}>Bu {TERMS[m.segment].site} için henüz tarama yok.</h1>
+        <h1 className={styles.bigTitle}>Bu {TERMS[m.segment].site} için henüz tarama yok.</h1>
+        <p className="muted">Tarama, {m.segment === "ev" ? "evinizi" : "binanızı"} 12 alanda soru soru gezdirir. Yaklaşık 45–60 dakika sürer; istediğiniz zaman bırakıp kaldığınız yerden devam edebilirsiniz.</p>
         <button
           type="button"
           className="btn btn-signal"
@@ -117,82 +130,237 @@ export default function SahaPage() {
         </button>
       </main>
     );
-  if (!data || !data.assessment || !item || index === null) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
+  if (!data || !data.assessment || !item) return <main className={styles.screen}><p className="muted">Yükleniyor…</p></main>;
 
   const assessment = data.assessment;
-  const area = AREA_BY_ID[item.area];
-  const inArea = items.filter((i) => i.area === item.area);
-  const posInArea = inArea.findIndex((i) => i.id === item.id) + 1;
-  const answeredCount = items.filter((i) => assessment.answers[i.id] && assessment.answers[i.id].status !== "kontrol_edilemedi").length;
-  const unchecked = status === "kontrol_edilemedi";
+  const answers = assessment.answers;
+  const answeredCount = items.filter((i) => isDone(answers[i.id])).length;
+  const problemCount = items.filter((i) => isProblem(answers[i.id])).length;
+  const uncheckedCount = items.filter((i) => answers[i.id]?.status === "kontrol_edilemedi").length;
+  const firstOpen = items.findIndex((i) => !isDone(answers[i.id]));
+  const pct = Math.round((answeredCount / items.length) * 100);
+
+  function openAt(i: number) {
+    setIndex(i);
+    setView({ kind: "soru" });
+  }
+  function openArea(a: AreaId) {
+    const inA = items.map((it, i) => ({ it, i })).filter((x) => x.it.area === a);
+    const firstUn = inA.find((x) => !isDone(answers[x.it.id]));
+    openAt((firstUn ?? inA[0]).i);
+  }
+
+  const siteSwitcher =
+    data.sites.length > 1 ? (
+      <select
+        className={styles.sitePick}
+        value={data.site.id}
+        aria-label={TERMS[m.segment].Site}
+        onChange={(e) => {
+          setView({ kind: "harita" });
+          setIndex(0);
+          setSelected(e.target.value);
+        }}
+      >
+        {data.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+    ) : (
+      <span className="label">{data.site.name}</span>
+    );
+
+  // ---------------- HARİTA: 12 alan bir bakışta ----------------
+  if (view.kind === "harita" || view.kind === "bitti") {
+    const finished = firstOpen === -1;
+    return (
+      <main className={`${styles.screen} ${styles.wide}`}>
+        <header className={styles.mapHead}>
+          <div className={styles.topline}>
+            {siteSwitcher}
+            <Link href="/panel" className="label">Genel bakış →</Link>
+          </div>
+          <h1 className={styles.bigTitle}>{finished ? "Tarama tamamlandı" : "Saha taraması"}</h1>
+          <div className={styles.progressRow}>
+            <div className={styles.ring} style={{ ["--p" as string]: `${pct}` }} aria-hidden="true"><span className="m">%{pct}</span></div>
+            <div className={styles.progressText}>
+              <b>{answeredCount} / {items.length} soru cevaplandı</b>
+              <span>
+                {problemCount > 0 ? <><b className="signal">{problemCount} eksik</b> bulundu</> : "Henüz eksik bulunmadı"}
+                {uncheckedCount > 0 && <> · {uncheckedCount} soruya bakılamadı</>}
+              </span>
+            </div>
+          </div>
+          {!finished ? (
+            <button type="button" className={`btn btn-signal ${styles.cta}`} onClick={() => openAt(firstOpen)}>
+              {answeredCount === 0 ? "Taramaya başla" : "Kaldığın yerden devam et"} →
+              <small>{areaName(items[firstOpen].area, m.segment)} · {items[firstOpen].question}</small>
+            </button>
+          ) : (
+            <div className={styles.doneBox}>
+              <p>Bütün sorular cevaplandı. Bulunan {problemCount} eksik Eylemler&apos;e iş olarak düştü.</p>
+              <div className={styles.row}>
+                <Link href="/eylemler" className="btn btn-signal">Eksiklere sorumlu ata</Link>
+                <Link href="/bina" className="btn">Bina modelinde gör</Link>
+                <Link href="/rapor" className="btn">Rapor</Link>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {answeredCount === 0 && <HowTo />}
+
+        <section>
+          <h2 className={styles.h2}>Alanlar <span className="muted">· istediğine dokun, sırayla gitmek zorunda değilsin</span></h2>
+          <ul className={styles.areas}>
+            {areas.map((a) => {
+              const inA = items.filter((i) => i.area === a);
+              const done = inA.filter((i) => isDone(answers[i.id])).length;
+              const probs = inA.filter((i) => isProblem(answers[i.id])).length;
+              const state = done === inA.length ? "tamam" : done > 0 ? "yarim" : "bos";
+              return (
+                <li key={a}>
+                  <button type="button" className={`${styles.areaCard} ${styles[state]}`} onClick={() => openArea(a)}>
+                    <span className={styles.areaNo}>{String(AREA_BY_ID[a].no).padStart(2, "0")}</span>
+                    <b>{areaName(a, m.segment)}</b>
+                    <span className={styles.areaBar}><span style={{ width: `${(done / inA.length) * 100}%` }} /></span>
+                    <span className={styles.areaMeta}>
+                      {state === "tamam" ? "✓ Bitti" : state === "yarim" ? `${done}/${inA.length} soru` : `${inA.length} soru`}
+                      {probs > 0 && <em> · {probs} eksik</em>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+
+        {uncheckedCount > 0 && (
+          <section className={styles.uncheckedBox}>
+            <b>Bakılamayan sorular</b>
+            <ul>
+              {items.map((it, i) => answers[it.id]?.status === "kontrol_edilemedi" && (
+                <li key={it.id}>
+                  <button type="button" onClick={() => openAt(i)}>{it.question}</button>
+                  <span className="muted"> · {answers[it.id].note}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <p className="label">{online ? "Çevrimiçi" : "Çevrimdışı"} · cevaplar cihazda tutulur{online ? "" : ", bağlantı gelince gönderilir"}</p>
+      </main>
+    );
+  }
+
+  // ---------------- ALAN BİTTİ ----------------
+  if (view.kind === "alanBitti") {
+    const inA = items.filter((i) => i.area === view.area);
+    const probs = inA.filter((i) => isProblem(answers[i.id]));
+    const nextArea = areas[areas.indexOf(view.area) + 1];
+    const nextOpen = firstOpen;
+    return (
+      <main className={styles.screen}>
+        <span className="label">{data.site.name}</span>
+        <div className={styles.areaDone}>
+          <span className={styles.bigCheck} aria-hidden="true">✓</span>
+          <h1 className={styles.bigTitle}>{areaName(view.area, m.segment)} bitti</h1>
+          <p>{inA.length} sorudan {probs.length === 0 ? "hiçbirinde eksik bulunmadı." : `${probs.length} tanesinde eksik bulundu:`}</p>
+          {probs.length > 0 && (
+            <ul className={styles.probList}>
+              {probs.map((p) => <li key={p.id}><span className={answers[p.id].status === "uygun_degil" ? styles.dotBad : styles.dotPart} />{p.question}</li>)}
+            </ul>
+          )}
+          <p className={styles.progressMini}>Toplam: {answeredCount}/{items.length} soru · %{pct}</p>
+        </div>
+        <div className={styles.footStack}>
+          {nextOpen === -1 ? (
+            <button type="button" className="btn btn-signal" onClick={() => setView({ kind: "bitti" })}>Taramayı bitir →</button>
+          ) : nextArea && items.some((i) => i.area === nextArea && !isDone(answers[i.id])) ? (
+            <button type="button" className="btn btn-signal" onClick={() => openArea(nextArea)}>Sonraki alan: {areaName(nextArea, m.segment)} →</button>
+          ) : (
+            <button type="button" className="btn btn-signal" onClick={() => openAt(nextOpen)}>Sıradaki cevaplanmamış soru →</button>
+          )}
+          <button type="button" className="btn" onClick={() => setView({ kind: "harita" })}>Alanlara dön</button>
+        </div>
+      </main>
+    );
+  }
+
+  // ---------------- SORU ----------------
+  const inArea = items.map((it, i) => ({ it, i })).filter((x) => x.it.area === item.area);
+  const posInArea = inArea.findIndex((x) => x.it.id === item.id) + 1;
   const guide = guideFor(item.id, m.segment);
   const needsRisk = status === "uygun_degil" || status === "kismen";
+  const unchecked = status === "kontrol_edilemedi";
   const effL = status === "kismen" ? (Math.max(1, likelihood - 1) as Scale) : likelihood;
   const score = effL * severity;
   const risk = riskLevel(score);
+  const zones = [...new Set([...zoneOptions(data.site.building ?? defaultBuilding(m.segment)), ...Object.values(answers).map((a) => a.zone).filter((z): z is string => !!z)])];
+  const placeful = PLACE_AREAS.has(item.area);
+  const n = (k: number) => (placeful ? k : k - 1);
+  const canSave = !!status && (!unchecked || note.trim().length >= 5);
 
-  async function saveAndNext() {
-    if (!data || !assessment || !item || !status || !m) return;
+  function showToast(text: string, back: number) {
+    window.clearTimeout(toastTimer.current);
+    setToast({ text, back });
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  }
+
+  async function save(st: AnswerStatus) {
+    if (!data || !assessment || !item || !m) return;
+    const problem = st === "uygun_degil" || st === "kismen";
     const answer: Answer = {
       itemId: item.id,
-      status,
-      ...(needsRisk ? { likelihood, severity } : {}),
-      ...(note.trim() ? { note: note.trim() } : {}),
-      ...(needsRisk && zone.trim() ? { zone: zone.trim().slice(0, 60) } : {}),
-      ...(photo ? { photo } : {}),
+      status: st,
+      ...(problem ? { likelihood, severity } : {}),
+      ...((problem || st === "kontrol_edilemedi") && note.trim() ? { note: note.trim() } : {}),
+      ...(problem && PLACE_AREAS.has(item.area) && zone.trim() ? { zone: zone.trim().slice(0, 60) } : {}),
+      ...(problem && photo ? { photo } : {}),
       answeredAt: new Date().toISOString(),
       answeredBy: m.uid,
     };
+    const nextAnswers = { ...answers, [item.id]: answer };
     // Önce ekranda güncelle, sonra kaydet: sahada bekletmeyiz.
-    setData({ ...data, assessment: { ...assessment, answers: { ...assessment.answers, [item.id]: answer } } });
-    await getRepo().saveAnswer(assessment, answer);
-    if (index !== null && index < items.length - 1) setIndex(index + 1);
+    setData({ ...data, assessment: { ...assessment, answers: nextAnswers } });
+    void getRepo().saveAnswer(assessment, answer);
+    showToast(`Kaydedildi: ${STATUS_SHORT[st]}`, index);
+    // Sıradaki: bu alanda cevaplanmamış soru, yoksa alan bitti ekranı.
+    const restInArea = inArea.filter((x) => x.it.id !== item.id && !isDone(nextAnswers[x.it.id]));
+    const after = restInArea.find((x) => x.i > index) ?? restInArea[0];
+    if (after) setIndex(after.i);
+    else setView({ kind: "alanBitti", area: item.area });
   }
 
   return (
     <main className={styles.screen}>
-      <header className={styles.head}>
+      <header className={styles.qHead}>
         <div className={styles.topline}>
-          {data.sites.length > 1 ? (
-            <select
-              className={`label ${styles.sitePick}`}
-              value={data.site.id}
-              aria-label={TERMS[m.segment].Site}
-              onChange={(e) => {
-                setIndex(null);
-                setSelected(e.target.value);
-              }}
-            >
-              {data.sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-          ) : (
-            <span className="label">{data.site.name} · Saha taraması</span>
-          )}
-          <Link href="/panel" className="label">Panel →</Link>
+          <button type="button" className={styles.backLink} onClick={() => setView({ kind: "harita" })}>← Alanlar</button>
+          <span className="label">%{pct} · {answeredCount}/{items.length}</span>
         </div>
-        <div className={styles.areaLine}>
-          <label className={styles.areaPick}>
-            <span className="sr">Alan seç</span>
-            <select
-              value={item.area}
-              onChange={(e) => setIndex(items.findIndex((i) => i.area === e.target.value))}
-            >
-              {Array.from(new Set(items.map((i) => i.area))).map((id) => (
-                <option key={id} value={id}>
-                  {String(AREA_BY_ID[id].no).padStart(2, "0")} {areaName(id, m.segment)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <span className="m">{posInArea}/{inArea.length}</span>
+        <div className={styles.areaTitle}>
+          <span className={styles.areaNo}>{String(AREA_BY_ID[item.area].no).padStart(2, "0")}</span>
+          <b>{areaName(item.area, m.segment)}</b>
+          <span className="m">Soru {posInArea}/{inArea.length}</span>
         </div>
-        <div className="bar" aria-label={`${answeredCount} / ${items.length} madde`}>
-          <div style={{ width: `${(answeredCount / items.length) * 100}%` }} />
-        </div>
-        <span className="label">{answeredCount} / {items.length} madde · {areaName(item.area, m.segment)}</span>
+        <nav className={styles.dots} aria-label="Bu alandaki sorular">
+          {inArea.map((x, k) => {
+            const a = answers[x.it.id];
+            return (
+              <button
+                key={x.it.id}
+                type="button"
+                aria-label={`Soru ${k + 1}${a ? `: ${STATUS_SHORT[a.status]}` : ": cevaplanmadı"}`}
+                aria-current={x.i === index ? "step" : undefined}
+                className={`${styles.dot} ${a ? styles["d_" + a.status] : ""} ${x.i === index ? styles.dotNow : ""}`}
+                onClick={() => setIndex(x.i)}
+              >
+                {k + 1}
+              </button>
+            );
+          })}
+        </nav>
       </header>
-
-      <Intro />
 
       <section className={styles.question}>
         <h1>{item.question}</h1>
@@ -203,118 +371,125 @@ export default function SahaPage() {
           </div>
         )}
         <HazardHint itemId={item.id} hz={data.site.hazards} />
-        <label className={styles.photo}>
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Madde fotoğrafı" />
-          ) : (
-            <span>+ Fotoğraf çek ya da seç</span>
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            capture="environment"
-            className="sr"
-            onChange={async (e) => {
-              const f = e.target.files?.[0];
-              if (!f) return;
-              try {
-                setPhoto(await shrinkPhoto(f, 800, 0.7));
-              } catch {
-                /* fotoğraf okunamadıysa sessizce geç */
-              }
-              e.target.value = "";
-            }}
-          />
-        </label>
-        {photo && (
-          <button type="button" className="btn btn-sm" onClick={() => setPhoto(undefined)} style={{ alignSelf: "flex-start" }}>
-            Fotoğrafı kaldır
-          </button>
-        )}
       </section>
 
-      <div role="radiogroup" aria-label="Gördüğün durum hangisine uyuyor?" className={styles.choices}>
-        <span className="label">Gördüğün durum hangisine uyuyor?</span>
-        {STATUSES.map((s) => (
-          <button
-            key={s.id}
-            type="button"
-            role="radio"
-            aria-checked={status === s.id}
-            className={`${styles.choice} ${styles[s.id]}`}
-            onClick={() => setStatus(s.id)}
-          >
-            <b>{s.label}</b>
-            <span>{(s.key && guide?.[s.key]) || s.fallback}</span>
+      <section aria-label="Cevap">
+        <div role="radiogroup" aria-label="Gördüğün durum hangisine uyuyor?" className={styles.big3}>
+          {MAIN.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              role="radio"
+              aria-checked={status === s.id}
+              className={`${styles.bigBtn} ${styles["b_" + s.id]}`}
+              onClick={() => {
+                setStatus(s.id);
+                if (s.id === "uygun") window.setTimeout(() => void save("uygun"), 220);
+              }}
+            >
+              <span className={styles.bigIcon} aria-hidden="true">{s.icon}</span>
+              <b>{s.label}</b>
+            </button>
+          ))}
+        </div>
+        <p className={styles.meaning}>
+          {status && MAIN.find((x) => x.id === status)
+            ? <><b>{STATUS_SHORT[status]}:</b> {guide?.[MAIN.find((x) => x.id === status)!.key] ?? MAIN.find((x) => x.id === status)!.fallback}</>
+            : <>Gördüğün duruma en çok uyanı seç. <b>Uygun</b> dersen kaydedilir ve sonraki soruya geçilir.</>}
+        </p>
+        <div className={styles.minor}>
+          <button type="button" aria-pressed={status === "kapsam_disi"} onClick={() => { setStatus("kapsam_disi"); window.setTimeout(() => void save("kapsam_disi"), 220); }}>
+            Burada geçerli değil
           </button>
-        ))}
-        <span className="muted" style={{ fontSize: 12 }}>Dayanak: {item.basis}</span>
-      </div>
+          <button type="button" aria-pressed={unchecked} onClick={() => setStatus("kontrol_edilemedi")}>
+            Şu an bakamıyorum
+          </button>
+        </div>
+      </section>
 
       {needsRisk && (
-        <section className={styles.risk}>
-          <p className={styles.riskIntro}>
-            Bu maddeye göre önerilen değerler seçili. Gördüğün duruma göre değiştirebilirsin.
-          </p>
-          <Stepper label="Ne kadar olası?" value={likelihood} onChange={setLikelihood} text={LIKELIHOOD_TEXT} />
-          <Stepper label="Olursa ne kadar ağır?" value={severity} onChange={setSeverity} text={SEVERITY_TEXT} />
-          <div className={styles.riskResult}>
-            <span className="m">{effL} × {severity} = {score}</span>
-            <span className={`m ${risk.level === "kritik" || risk.level === "yuksek" ? "signal" : ""}`}>
-              {LEVEL_LABEL[risk.level].toLocaleUpperCase("tr")}{risk.dueDays ? ` · ${risk.dueDays} GÜN` : ""}
-            </span>
+        <section className={styles.problem}>
+          <h2>Eksiği kaydet</h2>
+          {placeful && <div className={styles.field}>
+            <span className={styles.fieldLabel}><b>1</b> Nerede?</span>
+            <div className={styles.chips}>
+              <button type="button" aria-pressed={zone === ""} onClick={() => setZone("")}>{m.segment === "ev" ? "Evin geneli" : "Bina geneli"}</button>
+              {zones.slice(0, 14).map((z) => (
+                <button key={z} type="button" aria-pressed={zone === z} onClick={() => setZone(z)}>{z}</button>
+              ))}
+            </div>
+            <input className={styles.input} placeholder={m.segment === "ev" ? "Listede yoksa yaz: ör. balkon" : "Listede yoksa yaz: ör. B blok 2. kat koridor"} value={zones.includes(zone) ? "" : zone} onChange={(e) => setZone(e.target.value)} maxLength={60} />
+          </div>}
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}><b>{n(2)}</b> Fotoğraf <span className="muted">(önerilir)</span></span>
+            <label className={styles.photo}>
+              {photo ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={photo} alt="Eksiğin fotoğrafı" />
+              ) : (
+                <span>📷 Fotoğraf çek ya da seç</span>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  try { setPhoto(await shrinkPhoto(f, 800, 0.7)); } catch { /* okunamadıysa geç */ }
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            {photo && <button type="button" className={styles.textBtn} onClick={() => setPhoto(undefined)}>Fotoğrafı kaldır</button>}
           </div>
-          <label className="label" htmlFor="yer">Nerede? (blok, kat, oda)</label>
-          <input
-            id="yer"
-            className={styles.note}
-            list="yerler"
-            placeholder="Ör. B blok 2. kat · bina genelindeyse boş bırak"
-            value={zone}
-            onChange={(e) => setZone(e.target.value)}
-            maxLength={60}
-          />
-          <datalist id="yerler">
-            {[...new Set([...zoneOptions(data.site.building ?? defaultBuilding(m.segment)), ...Object.values(assessment.answers).map((a) => a.zone).filter((z): z is string => !!z)])].map((z) => <option key={z} value={z} />)}
-          </datalist>
-          <p className={styles.riskIntro} style={{ marginTop: -4 }}>Aynı yerdeki eksikleri SİPER birlikte okur: kilitli çıkış ile yanmayan acil aydınlatma aynı koridordaysa tehlike büyür.</p>
-          <textarea
-            className={styles.note}
-            placeholder="Not: ne gördün? (ör. dolap duvara bağlı değil)"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-          />
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}><b>{n(3)}</b> Ne gördün? <span className="muted">(kısa not)</span></span>
+            <textarea className={styles.input} placeholder="Ör. dolap duvara bağlı değil" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+          </div>
+          <div className={`${styles.riskLine} ${risk.level === "kritik" || risk.level === "yuksek" ? styles.riskHot : ""}`}>
+            <span>
+              Önem: <b>{LEVEL_LABEL[risk.level]}</b>
+              {risk.dueDays ? <> · {risk.dueDays} gün içinde düzeltilmeli</> : null}
+            </span>
+            <button type="button" className={styles.textBtn} onClick={() => setTune(!tune)} aria-expanded={tune}>{tune ? "Kapat" : "Değiştir"}</button>
+          </div>
+          {tune && (
+            <div className={styles.tune}>
+              <p className="muted">Bu soru için önerilen değerler seçili. Emin değilsen değiştirme.</p>
+              <Stepper label="Ne kadar olası?" value={likelihood} onChange={setLikelihood} text={LIKELIHOOD_TEXT} />
+              <Stepper label="Olursa ne kadar ağır?" value={severity} onChange={setSeverity} text={SEVERITY_TEXT} />
+            </div>
+          )}
         </section>
       )}
 
       {unchecked && (
-        <section className={styles.risk}>
-          <label className="label" htmlFor="neden">Neden kontrol edemedin? (zorunlu)</label>
-          <textarea
-            id="neden"
-            className={styles.note}
-            placeholder="Ör. Kazan dairesi kilitliydi, anahtar teknik sorumluda."
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            rows={2}
-          />
-          <p className={styles.riskIntro}>Bu madde bakılana kadar tarama tamamlanmış sayılmaz; raporda “kontrol edilemeyen maddeler” arasında görünür.</p>
+        <section className={styles.problem}>
+          <h2>Neden bakamıyorsun?</h2>
+          <textarea id="neden" className={styles.input} placeholder="Ör. Kazan dairesi kilitliydi, anahtar teknik sorumluda." value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>Soru açık kalır; tarama haritasında “Bakılamayan sorular” listesinde görünür, sonra dönüp cevaplarsın.</p>
         </section>
       )}
 
+      <p className={styles.basis}>Dayanak: {item.basis}</p>
+
       <footer className={styles.foot}>
-        <span className="label">
-          {online ? "Çevrimiçi" : "Çevrimdışı"} · cevaplar cihazda tutulur{online ? "" : ", bağlantı gelince gönderilir"}
-        </span>
-        <div className={styles.nav}>
-          <button type="button" className="btn" disabled={index === 0} onClick={() => setIndex(index - 1)}>Geri</button>
-          <button type="button" className="btn btn-signal" disabled={!status || (unchecked && note.trim().length < 5)} onClick={saveAndNext}>
-            {index === items.length - 1 ? "Kaydet" : "Kaydet ve sonraki"}
-          </button>
-        </div>
+        <button type="button" className="btn" disabled={index === 0} onClick={() => setIndex(index - 1)}>‹ Önceki</button>
+        {needsRisk || unchecked ? (
+          <button type="button" className="btn btn-signal" disabled={!canSave} onClick={() => status && void save(status)}>Kaydet ve devam ›</button>
+        ) : (
+          <button type="button" className="btn" disabled={index === items.length - 1} onClick={() => setIndex(index + 1)}>{saved ? "Sonraki ›" : "Atla ›"}</button>
+        )}
       </footer>
+
+      {toast && (
+        <div className={styles.toast} role="status">
+          <span>✓ {toast.text}</span>
+          <button type="button" onClick={() => { setIndex(toast.back); setView({ kind: "soru" }); setToast(null); }}>Düzelt</button>
+        </div>
+      )}
     </main>
   );
 }
@@ -337,49 +512,22 @@ function Stepper({ label, value, onChange, text }: { label: string; value: Scale
   );
 }
 
-const INTRO_KEY = "ra.saha.intro.v1";
-
-/** İlk kez giren değerlendiriciye üç adımda nasıl doldurulacağını anlatır. */
-function Intro() {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    try {
-      setOpen(localStorage.getItem(INTRO_KEY) !== "1");
-    } catch {
-      setOpen(true);
-    }
-  }, []);
-  if (!open) {
-    return (
-      <button type="button" className={styles.introLink} onClick={() => setOpen(true)}>
-        Nasıl doldurulur?
-      </button>
-    );
-  }
+/** İlk kez başlayana üç cümlede nasıl yapılacağını anlatır. */
+function HowTo() {
   return (
-    <section className={styles.intro}>
-      <b>Nasıl doldurulur?</b>
+    <section className={styles.howto}>
+      <b>Nasıl yapılır? Üç adım:</b>
       <ol>
-        <li>Soruyu oku, <em>Neye bakacaksın?</em> kutusundaki şeyi yerinde kontrol et.</li>
-        <li>Gördüğüne en çok uyan cevabı seç. Her cevabın altında bu madde için ne anlama geldiği yazıyor.</li>
-        <li>Sorun varsa fotoğraf çek ve kısa not yaz. Olasılık ve ağırlık önerilen değerle gelir, emin değilsen değiştirme.</li>
+        <li><span>1</span>Bir alan seç ya da “Taramaya başla”ya bas. Telefonu alıp o alanı gez.</li>
+        <li><span>2</span>Her soruda gördüğüne göre <b>Uygun</b>, <b>Kısmen</b> ya da <b>Uygun değil</b> de. “Neye bakacaksın?” kutusu ne kontrol edeceğini söyler.</li>
+        <li><span>3</span>Eksik varsa yerini seç, fotoğrafını çek. Gerisini uygulama hesaplar.</li>
       </ol>
-      <p>Emin olmadığın maddeyi “Geri” ile sonra tekrar açabilirsin. Uzman olmak zorunda değilsin; gördüğünü dürüstçe kaydetmen yeterli.</p>
-      <button
-        type="button"
-        className="btn btn-sm"
-        onClick={() => {
-          try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* yok say */ }
-          setOpen(false);
-        }}
-      >
-        Anladım
-      </button>
+      <p className="muted">Uzman olmana gerek yok. Emin olmadığın soruyu atlayıp sonra dönebilirsin; her şey otomatik kaydedilir.</p>
     </section>
   );
 }
 
-/** İlgili maddede kampüsün konum tehlikesini hatırlatır (değerlendirici kararını verir). */
+/** İlgili soruda konumun tehlike bilgisini hatırlatır (karar değerlendiricinindir). */
 function HazardHint({ itemId, hz }: { itemId: string; hz?: import("@/core/types").SiteHazards }) {
   if (!hz) return null;
   const th = hz.thinkhazard?.levels ?? {};
