@@ -315,7 +315,7 @@ export default function SahaPage() {
       ...(problem ? { likelihood, severity } : {}),
       ...((problem || st === "kontrol_edilemedi") && note.trim() ? { note: note.trim() } : {}),
       ...(problem && PLACE_AREAS.has(item.area) && zone.trim() ? { zone: zone.trim().slice(0, 60) } : {}),
-      ...(problem && photo ? { photo } : {}),
+      ...(photo ? { photo } : {}),
       answeredAt: new Date().toISOString(),
       answeredBy: m.uid,
     };
@@ -373,6 +373,30 @@ export default function SahaPage() {
         <HazardHint itemId={item.id} hz={data.site.hazards} />
       </section>
 
+      <div className={styles.photoRow}>
+        <label className={`${styles.photo} ${photo ? styles.photoHas : ""}`}>
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="Bu sorunun fotoğrafı" />
+          ) : (
+            <span>📷 Fotoğraf çek ya da seç <small>(isteğe bağlı · eksik varsa önerilir)</small></span>
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr"
+            onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try { setPhoto(await shrinkPhoto(f, 800, 0.7)); } catch { /* okunamadıysa geç */ }
+              e.target.value = "";
+            }}
+          />
+        </label>
+        {photo && <button type="button" className={styles.textBtn} onClick={() => setPhoto(undefined)}>Fotoğrafı kaldır</button>}
+      </div>
+
       <section aria-label="Cevap">
         <div role="radiogroup" aria-label="Gördüğün durum hangisine uyuyor?" className={styles.big3}>
           {MAIN.map((s) => (
@@ -421,31 +445,7 @@ export default function SahaPage() {
             <input className={styles.input} placeholder={m.segment === "ev" ? "Listede yoksa yaz: ör. balkon" : "Listede yoksa yaz: ör. B blok 2. kat koridor"} value={zones.includes(zone) ? "" : zone} onChange={(e) => setZone(e.target.value)} maxLength={60} />
           </div>}
           <div className={styles.field}>
-            <span className={styles.fieldLabel}><b>{n(2)}</b> Fotoğraf <span className="muted">(önerilir)</span></span>
-            <label className={styles.photo}>
-              {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={photo} alt="Eksiğin fotoğrafı" />
-              ) : (
-                <span>📷 Fotoğraf çek ya da seç</span>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="sr"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  try { setPhoto(await shrinkPhoto(f, 800, 0.7)); } catch { /* okunamadıysa geç */ }
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            {photo && <button type="button" className={styles.textBtn} onClick={() => setPhoto(undefined)}>Fotoğrafı kaldır</button>}
-          </div>
-          <div className={styles.field}>
-            <span className={styles.fieldLabel}><b>{n(3)}</b> Ne gördün? <span className="muted">(kısa not)</span></span>
+            <span className={styles.fieldLabel}><b>{n(2)}</b> Ne gördün? <span className="muted">(kısa not)</span></span>
             <textarea className={styles.input} placeholder="Ör. dolap duvara bağlı değil" value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
           </div>
           <div className={`${styles.riskLine} ${risk.level === "kritik" || risk.level === "yuksek" ? styles.riskHot : ""}`}>
