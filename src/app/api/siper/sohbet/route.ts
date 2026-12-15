@@ -1,6 +1,6 @@
 // SİPER Asistan: kurum verisiyle sohbet (akış).
 import { streamText, type ModelMessage } from "ai";
-import { aiError, BASE_RULES, caller, clip, json, limited, MODEL_FAST } from "@/server/ai";
+import { aiError, BASE_RULES, streamOrError, caller, clip, json, limited, MODEL_FAST } from "@/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -23,9 +23,8 @@ export async function POST(req: Request) {
       instructions: `${BASE_RULES}\n\nGörevin: kullanıcının sorusunu aşağıdaki kurum verisine göre cevaplamak. Önceliklendirme sorulursa kritik bulgular, risk zincirleri ve kopuk senaryolar önce gelir. Cevabı 180 kelimeyi geçirme, gerekirse "devam edeyim mi?" de.\n\nKURUM VERİSİ:\n${context}`,
       messages,
       maxOutputTokens: 900,
-      onError: ({ error }) => console.error("[siper-ai] sohbet", error),
     });
-    return result.toTextStreamResponse();
+    return await streamOrError(result.fullStream);
   } catch (e) {
     return aiError(e);
   }

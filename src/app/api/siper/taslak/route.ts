@@ -1,6 +1,6 @@
 // Plan ve rapor taslağı (akış). Taslaktır: yetkili kişi gözden geçirip onaylar.
 import { streamText } from "ai";
-import { aiError, BASE_RULES, caller, clip, json, limited, MODEL_WRITER } from "@/server/ai";
+import { aiError, BASE_RULES, streamOrError, caller, clip, json, limited, MODEL_WRITER } from "@/server/ai";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -25,9 +25,8 @@ export async function POST(req: Request) {
       instructions: `${BASE_RULES}\n\n${KINDS[kind]}\n\nKURUM VERİSİ:\n${clip(body?.context)}`,
       prompt: "Taslağı şimdi yaz.",
       maxOutputTokens: c.demo ? 1800 : 3500,
-      onError: ({ error }) => console.error("[siper-ai] taslak", error),
     });
-    return result.toTextStreamResponse();
+    return await streamOrError(result.fullStream);
   } catch (e) {
     return aiError(e);
   }

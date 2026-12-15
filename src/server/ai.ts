@@ -58,6 +58,7 @@ export function clip(s: unknown, max = 24000): string {
 
 export function aiError(e: unknown): Response {
   const msg = e instanceof Error ? e.message : String(e);
+  if (/credit card|customer_verification/i.test(msg)) return json({ error: "Yapay zekâ henüz etkin değil: Vercel hesabına ödeme yöntemi eklenmesi gerekiyor (yönetici ayarı)." }, 503);
   if (/budget|quota|limit|402|insufficient/i.test(msg)) return json({ error: "Yapay zekâ için aylık harcama sınırına ulaşıldı. Yöneticiniz sınırı artırabilir." }, 402);
   if (/auth|401|403|oidc|api key/i.test(msg)) return json({ error: "Yapay zekâ servisine bağlanılamadı (yetki). Yönetici ayarlarını kontrol etmeli." }, 503);
   console.error("[siper-ai]", msg);
@@ -73,3 +74,37 @@ Kurallar:
 - Gerçek bir acil durum anlatılıyorsa önce 112'yi aramasını söyle.
 - Kişisel veri isteme ve tekrar etme.
 - Biçim: kısa paragraflar ve madde işaretleri; gereksiz giriş cümlesi yok.`;
+
+/** Akışı başlatmadan önce ilk parçayı bekler: servis hatası varsa anlaşılır bir hata cevabı döner. */
+export async function streamOrError(fullStream: AsyncIterable<{ type: string; text?: string; error?: unknown }>): Promise<Response> {
+  async function* texts() {
+    for await (const part of fullStream) {
+      if (part.type === "error") throw part.error instanceof Error ? part.error : new Error(String((part.error as { message?: string })?.message ?? part.error));
+      if (part.type === "text-delta" && part.text) yield part.text;
+    }
+  }
+  const it = texts();
+  let first: IteratorResult<string>;
+  try {
+    first = await it.next();
+  } catch (e) {
+    return aiError(e);
+  }
+  const enc = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    start(ctrl) {
+      if (!first.done && first.value) ctrl.enqueue(enc.encode(first.value));
+      if (first.done) ctrl.close();
+    },
+    async pull(ctrl) {
+      try {
+        const n = await it.next();
+        if (n.done) ctrl.close();
+        else ctrl.enqueue(enc.encode(n.value));
+      } catch {
+        ctrl.close();
+      }
+    },
+  });
+  return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+}
