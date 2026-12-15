@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { roleLabel, TERMS } from "@/core/terms";
 import type { ClassReport, NabizEvent, NabizKind, NabizResponse, NabizStatus, Site } from "@/core/types";
 import { getRepo } from "@/data";
 import { visibleSites, type Membership } from "@/data/firebase-repo";
+import type { RosterPerson } from "@/data/nabiz";
 import Shell, { useActiveNabiz, useToast } from "@/components/Shell";
 import Icon from "@/components/Icon";
 import { allowed, useAuth } from "@/components/AuthProvider";
@@ -15,11 +17,55 @@ import { PageHelp } from "@/components/Guide";
 const time = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "—");
 const dateTime = (iso?: string) =>
   iso ? new Date(iso).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—";
-const STATUS: { id: NabizStatus; label: string; cls: string }[] = [
-  { id: "guvende", label: "Güvendeyim", cls: n.safe },
-  { id: "yardim", label: "Yardım lazım", cls: n.help },
-  { id: "mahsur", label: "Mahsur kaldım", cls: n.trap },
+const mmss = (ms: number) => {
+  const t = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
+  return `${h ? `${h}:` : ""}${String(m).padStart(h ? 2 : 1, "0")}:${String(sec).padStart(2, "0")}`;
+};
+const ago = (iso: string, now: number) => {
+  const sec = Math.max(0, Math.floor((now - new Date(iso).getTime()) / 1000));
+  if (sec < 60) return `${sec} sn önce`;
+  if (sec < 3600) return `${Math.floor(sec / 60)} dk önce`;
+  return time(iso);
+};
+
+function useNow(ms = 1000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
+function useOnline() {
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    const f = () => setOn(navigator.onLine);
+    f();
+    window.addEventListener("online", f);
+    window.addEventListener("offline", f);
+    return () => { window.removeEventListener("online", f); window.removeEventListener("offline", f); };
+  }, []);
+  return on;
+}
+
+const STATUS: { id: NabizStatus; label: string; sub: string; icon: string; cls: string }[] = [
+  { id: "guvende", label: "Güvendeyim", sub: "Güvenli bir yerdeyim, yardıma ihtiyacım yok", icon: "✓", cls: n.safe },
+  { id: "yardim", label: "Yardım lazım", sub: "Yaralıyım ya da yanımdakilerin yardıma ihtiyacı var", icon: "+", cls: n.help },
+  { id: "mahsur", label: "Mahsur kaldım", sub: "Bulunduğum yerden çıkamıyorum", icon: "!", cls: n.trap },
 ];
+const LABEL: Record<NabizStatus, string> = { guvende: "Güvende", yardim: "Yardım lazım", mahsur: "Mahsur" };
+
+const PLACES = (seg: Membership["segment"]) =>
+  seg === "ev" ? ["Evdeyim", "Evin dışında, güvende", "İşte / okulda", "Buluşma noktasında", "Yoldayım"] : ["Toplanma alanında", "Binanın dışında", "Binanın içinde", "Evdeyim", "Yoldayım"];
+const NEEDS = ["Yaralıyım", "Yanımda yaralı var", "İlk yardım lazım", "Hareket edemiyorum", "Yanımda çocuk / öğrenci var", "İlacım lazım"];
+
+const TIPS: Record<NabizStatus, string[]> = {
+  guvende: ["Toplanma alanından ayrılma, sayım bitene kadar bekle.", "Binaya eşya almak için geri dönme.", "Telefon hatlarını meşgul etme; kısa mesaj tercih et."],
+  yardim: ["Mümkünse güvenli bir yere geç ve olduğun yeri net yaz.", "Kanaması olan yere bastırarak tampon yap.", "Hayati tehlike varsa 112'yi ara."],
+  mahsur: ["Hareket etme, toz kalkmasın; ağzını bir bezle ört.", "Düdük çal ya da boruya/duvara vurarak ses ver; bağırmak enerjini tüketir.", "Telefonunu tasarruf moduna al, yalnızca gerekince kullan.", "112'yi ara, yerini tarif et."],
+};
 
 export default function NabizPage() {
   return <Shell active="nabiz">{(m) => <Nabiz m={m} />}</Shell>;
@@ -55,12 +101,34 @@ function useSites(m: Membership) {
   return sites;
 }
 
+function useRoster(m: Membership) {
+  const [roster, setRoster] = useState<RosterPerson[] | null>(null);
+  useEffect(() => {
+    if (!allowed(m, "nabiz.board")) return;
+    void import("@/data/nabiz").then(({ listRoster }) => listRoster(m.orgId).then(setRoster).catch(() => setRoster(null)));
+  }, [m.orgId]); // eslint-disable-line react-hooks/exhaustive-deps
+  return roster;
+}
+
+function useResponses(orgId: string, eventId: string | undefined) {
+  const [rs, setRs] = useState<NabizResponse[]>([]);
+  useEffect(() => {
+    if (!eventId) return;
+    let off: (() => void) | undefined;
+    void import("@/data/nabiz").then(({ watchResponses }) => (off = watchResponses(orgId, eventId, setRs)));
+    return () => off?.();
+  }, [orgId, eventId]);
+  return rs;
+}
+
 function Nabiz({ m }: { m: Membership }) {
   const { demo } = useAuth();
   const live = useActiveNabiz(m);
   const sites = useSites(m);
+  const roster = useRoster(m);
   const ev = live[0];
   const [toast, say] = useToast();
+  const now = useNow();
 
   return (
     <>
@@ -69,91 +137,193 @@ function Nabiz({ m }: { m: Membership }) {
         <>
           <header className={`${n.alert} ${ev.kind === "gercek" ? n.real : ""}`}>
             <span className={n.dot} aria-hidden="true" />
-            <div>
+            <div className={n.alertMain}>
               <span className="label" style={{ color: "inherit", opacity: 0.8 }}>
-                {ev.kind === "gercek" ? "Gerçek olay" : "Tatbikat"} · {time(ev.startedAt)} · {ev.startedByName}
+                {ev.kind === "gercek" ? "GERÇEK OLAY" : "TATBİKAT"} · {time(ev.startedAt)} · {ev.startedByName}
               </span>
               <h1>{ev.title}</h1>
             </div>
+            <div className={n.clock} aria-label="Başlangıçtan beri geçen süre">
+              <span>geçen süre</span>
+              <strong className="m">{mmss(now - new Date(ev.startedAt).getTime())}</strong>
+            </div>
           </header>
-          {allowed(m, "nabiz.respond") && <Respond m={m} ev={ev} say={say} />}
+          {allowed(m, "nabiz.board") && <Board m={m} ev={ev} sites={sites} roster={roster} now={now} say={say} />}
+          {allowed(m, "nabiz.respond") && (allowed(m, "nabiz.board") ? <details className={n.ownBox}><summary>Kendi durumunu bildir</summary><Respond m={m} ev={ev} say={say} /></details> : <Respond m={m} ev={ev} say={say} />)}
           {allowed(m, "class.report") && m.classes.length > 0 && <ClassForm m={m} ev={ev} sites={sites} say={say} />}
           {allowed(m, "guardian.view") && m.segment !== "ev" && <GuardianView m={m} ev={ev} sites={sites} />}
           {m.segment === "ev" && !allowed(m, "nabiz.board") && <FamilyView m={m} ev={ev} />}
-          {allowed(m, "nabiz.board") && <Board m={m} ev={ev} sites={sites} say={say} />}
         </>
       ) : (
         <>
           <header className={s.head}>
             <span className="eyebrow">Nabız</span>
-            <h1>Şu an etkin olay yok.</h1>
+            <h1>Olay anında “kim güvende?” sorusunun cevabı.</h1>
             <p>
-              Deprem ya da tatbikat başladığında herkesin ekranına tek soru düşer: Durumun ne? Cevaplar burada canlı akar.
+              Deprem, yangın ya da tatbikat başladığında herkesin ekranına tek soru düşer: Durumun ne? Cevaplar burada canlı akar; kimin yardıma
+              ihtiyacı olduğu ve kimden haber alınamadığı ilk dakikalarda belli olur.
               {allowed(m, "guardian.view") && (m.segment === "okul" ? " Çocuğunun sınıf yoklaması girildiğinde burada göreceksin." : ` Yakınının ${TERMS[m.segment].group} yoklaması girildiğinde burada göreceksin.`)}
             </p>
           </header>
-          <PageHelp id="nabiz">
-            <p>Nabız, olay anında <b>“kim güvende, kim yardıma muhtaç?”</b> sorusunu dakikalar içinde cevaplar.</p>
-            <ol>
-              <li>Yönetici bir olay ya da tatbikat başlatır.</li>
-              <li>Herkesin telefonuna tek soru düşer; “Güvendeyim” ya da “Yardım lazım” der.{m.segment !== "ev" ? ` ${TERMS[m.segment].leader} kendi ${TERMS[m.segment].group} yoklamasını girer.` : ""}</li>
-              <li>Yönetici kimin cevap vermediğini tek ekranda görür ve onu arar.</li>
-            </ol>
-            <p>Gerçek günde ilk kez denemeyin: türü <b>Tatbikat</b> seçip bir kez deneyin.</p>
-          </PageHelp>
+          <HowItWorks m={m} />
+          {allowed(m, "nabiz.board") && <Readiness m={m} roster={roster} sites={sites} />}
           {allowed(m, "nabiz.start") && <StartForm m={m} sites={sites} say={say} />}
           {!allowed(m, "nabiz.start") && demo && <DemoStart m={m} />}
         </>
       )}
-      {allowed(m, "nabiz.board") && <History m={m} />}
+      {allowed(m, "nabiz.board") && <History m={m} roster={roster} sites={sites} />}
     </>
   );
 }
 
+function HowItWorks({ m }: { m: Membership }) {
+  const t = TERMS[m.segment];
+  return (
+    <section className={n.how} aria-label="Nabız nasıl çalışır">
+      <div><span>1</span><b>Başlat</b><p>Yönetici olayı ya da tatbikatı başlatır. Herkesin ekranı uyarıya döner.</p></div>
+      <div><span>2</span><b>Bildir</b><p>Herkes tek dokunuşla durumunu ve yerini bildirir.{m.segment !== "ev" ? ` ${t.leader} ${t.group} yoklamasını girer.` : ""}</p></div>
+      <div><span>3</span><b>Ulaş</b><p>Yönetici yardım isteyenleri ve cevap vermeyenleri isim isim görür, önce onlara ulaşır.</p></div>
+      <div><span>4</span><b>Raporla</b><p>Olay bitince süre, cevap oranı ve aksaklıklar rapor olarak kalır.</p></div>
+    </section>
+  );
+}
+
+function Readiness({ m, roster, sites }: { m: Membership; roster: RosterPerson[] | null; sites: Site[] }) {
+  const [tested, setTested] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!sites.length) return;
+    void Promise.all(sites.map((x) => getRepo().getEvidence({ orgId: m.orgId, siteId: x.id }).catch(() => ({}) as { nabizTestedAt?: string })))
+      .then((evs) => setTested(evs.map((e) => e.nabizTestedAt).filter((x): x is string => !!x).sort().pop() ?? null));
+  }, [m.orgId, sites]);
+  const days = tested ? Math.floor((Date.now() - new Date(tested).getTime()) / 86_400_000) : null;
+  const testOk = days !== null && days <= 365;
+  const people = roster?.length ?? null;
+  const items = [
+    { ok: people !== null && people >= 2, title: people === null ? "Kişi listesi okunamadı" : `${people} kişi Nabız listesinde`, text: people !== null && people < 2 ? "Herkesin cevap verebilmesi için ekibi davet edin." : "Olayda bu kişilerden cevap beklenir; cevap vermeyen isim isim görünür.", href: allowed(m, "team.manage") ? "/ekip" : undefined, cta: "Ekibi yönet" },
+    { ok: testOk, title: tested ? `Son deneme: ${dateTime(tested)}` : "Nabız hiç denenmedi", text: testOk ? "Yılda en az bir kez denemeye devam edin." : "Gerçek günde ilk kez denemeyin: aşağıdan bir tatbikat başlatın.", href: undefined, cta: "" },
+    { ok: null, title: "Telefonlara ekleyin", text: "Herkes Risk Avcısı'nı telefonunun ana ekranına eklesin; olay anında tek dokunuşla açılır.", href: undefined, cta: "" },
+  ];
+  return (
+    <section className="panel">
+      <h2 className={s.h2}><Icon name="shield" size={20} />Nabız hazırlığı</h2>
+      <ul className={n.ready}>
+        {items.map((x) => (
+          <li key={x.title}>
+            <span className={x.ok === null ? n.rInfo : x.ok ? n.rOk : n.rBad} aria-hidden="true">{x.ok === null ? "i" : x.ok ? "✓" : "!"}</span>
+            <span><b>{x.title}</b><small>{x.text}</small></span>
+            {x.href && <Link href={x.href} className="btn btn-sm">{x.cta}</Link>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------- herkes: durum bildirimi
+
 function Respond({ m, ev, say }: { m: Membership; ev: NabizEvent; say: (t: string) => void }) {
   const [mine, setMine] = useState<NabizResponse | null>(null);
+  const [status, setStatus] = useState<NabizStatus | null>(null);
+  const [place, setPlace] = useState("");
+  const [needs, setNeeds] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  const [editing, setEditing] = useState(false);
+  const online = useOnline();
   useEffect(() => {
     let off: (() => void) | undefined;
     void import("@/data/nabiz").then(({ watchMine }) => {
-      off = watchMine(m.orgId, ev.id, m.uid, setMine);
+      off = watchMine(m.orgId, ev.id, m.uid, (r) => {
+        setMine(r);
+        if (r) { setStatus(r.status); setPlace(r.place ?? ""); setNeeds(r.needs ?? []); setNote(r.note ?? ""); }
+      });
     });
     return () => off?.();
   }, [m.orgId, m.uid, ev.id]);
 
-  async function send(status: NabizStatus) {
+  async function send(st: NabizStatus, extra?: { place?: string; needs?: string[]; note?: string }) {
+    const p = extra?.place ?? place, nd = extra?.needs ?? needs, nt = extra?.note ?? note;
     const { respond } = await import("@/data/nabiz");
-    respond(m.orgId, ev.id, { uid: m.uid, name: m.name, role: m.role, status, note: note.trim() || undefined, siteIds: m.siteIds }).catch(() =>
-      say("Durumun gönderilemedi. Bağlantını kontrol edip tekrar seç."),
+    respond(m.orgId, ev.id, { uid: m.uid, name: m.name, role: m.role, status: st, note: nt.trim() || undefined, siteIds: m.siteIds, place: p || undefined, needs: st === "guvende" ? [] : nd }).catch(() =>
+      say("Durumun gönderilemedi. Bağlantını kontrol edip tekrar gönder."),
     );
-    setMine({ uid: m.uid, name: m.name, role: m.role, status, at: new Date().toISOString(), siteIds: m.siteIds });
-    say(status === "guvende" ? "Güvende olduğun bildirildi" : "Durumun ekibe bildirildi");
+    setMine({ uid: m.uid, name: m.name, role: m.role, status: st, at: new Date().toISOString(), siteIds: m.siteIds, place: p || undefined, needs: nd });
+    say(st === "guvende" ? "Güvende olduğun bildirildi" : "Durumun yöneticilere bildirildi");
   }
+
+  const pick = (st: NabizStatus) => {
+    setStatus(st);
+    setEditing(true);
+    // İlk dokunuşta hemen gönder: ayrıntılar sonra eklenebilir.
+    void send(st);
+  };
+  const shown = mine && !editing;
+  const cur = status ?? mine?.status ?? null;
 
   return (
     <section className={n.respond}>
-      <h2>{mine ? "Durumun bildirildi" : "Durumun ne?"}</h2>
-      {mine && (
-        <p className={n.mine}>
-          <b>{STATUS.find((x) => x.id === mine.status)?.label}</b> · {time(mine.at)} · Değiştirmek için tekrar seç.
-        </p>
+      {shown ? (
+        <div className={`${n.done} ${mine.status === "guvende" ? n.doneOk : n.doneHelp}`}>
+          <span className={n.doneIcon} aria-hidden="true">{mine.status === "guvende" ? "✓" : "!"}</span>
+          <div>
+            <h2>{mine.status === "guvende" ? "Güvende olduğun bildirildi" : mine.status === "yardim" ? "Yardım isteğin iletildi" : "Mahsur olduğun iletildi"}</h2>
+            <p>{time(mine.at)}{mine.place ? ` · ${mine.place}` : ""}{mine.needs?.length ? ` · ${mine.needs.join(", ")}` : ""}</p>
+            <p className={n.sync}>{online ? "Yöneticilerin ekranına ulaştı." : "Bağlantı yok: telefonunda bekliyor, bağlantı gelince kendiliğinden gönderilecek."}</p>
+          </div>
+          <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Güncelle</button>
+        </div>
+      ) : (
+        <>
+          <h2>{mine ? "Durumunu güncelle" : "Durumun ne?"}</h2>
+          <div className={n.buttons}>
+            {STATUS.map((x) => (
+              <button key={x.id} type="button" className={`${n.big} ${x.cls} ${cur === x.id ? n.chosen : ""}`} onClick={() => pick(x.id)} aria-pressed={cur === x.id}>
+                <span className={n.bigIcon} aria-hidden="true">{x.icon}</span>
+                <span className={n.bigText}><b>{x.label}</b><small>{x.sub}</small></span>
+              </button>
+            ))}
+          </div>
+          {cur && (
+            <div className={n.details}>
+              <p className={n.sent}>✓ “{LABEL[cur]}” gönderildi. İstersen ayrıntı ekle:</p>
+              <div className={n.field}>
+                <span>Neredesin?</span>
+                <div className={n.chips}>
+                  {PLACES(m.segment).map((p) => <button key={p} type="button" aria-pressed={place === p} onClick={() => setPlace(place === p ? "" : p)}>{p}</button>)}
+                </div>
+              </div>
+              {cur !== "guvende" && (
+                <div className={n.field}>
+                  <span>Ne lazım?</span>
+                  <div className={n.chips}>
+                    {NEEDS.map((x) => <button key={x} type="button" aria-pressed={needs.includes(x)} onClick={() => setNeeds(needs.includes(x) ? needs.filter((y) => y !== x) : [...needs, x])}>{x}</button>)}
+                  </div>
+                </div>
+              )}
+              <label className={n.field}>
+                <span>Not {cur === "guvende" ? "(isteğe bağlı)" : "(yerini tarif et)"}</span>
+                <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={cur === "guvende" ? "Ör. 3-B sınıfıyla bahçedeyim" : "Ör. B blok 2. kat merdiven boşluğu"} />
+              </label>
+              <div className={s.actions}>
+                <button type="button" className="btn btn-signal" onClick={() => { void send(cur); setEditing(false); }}>Ayrıntıları gönder</button>
+                {mine && <button type="button" className="btn" onClick={() => setEditing(false)}>Tamam</button>}
+              </div>
+            </div>
+          )}
+        </>
       )}
-      <div className={n.buttons}>
-        {STATUS.map((x) => (
-          <button key={x.id} type="button" className={`${n.big} ${x.cls} ${mine?.status === x.id ? n.chosen : ""}`} onClick={() => send(x.id)}>
-            {x.label}
-            {mine?.status === x.id && <Icon name="check" size={22} />}
-          </button>
-        ))}
-      </div>
-      <label className="field">
-        <span>Not (isteğe bağlı): nerede olduğun, ne gerektiği</span>
-        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Ör. 2. kat merdiven boşluğu, ayağım yaralı" />
-      </label>
+      {cur && (
+        <div className={`${n.tips} ${cur !== "guvende" ? n.tipsHot : ""}`}>
+          <b>{cur === "guvende" ? "Şimdi ne yapmalı?" : "Yardım gelene kadar"}</b>
+          <ul>{TIPS[cur].map((t) => <li key={t}>{t}</li>)}</ul>
+          {cur !== "guvende" && <a href="tel:112" className={`btn btn-signal ${n.call}`}>📞 112&apos;yi ara</a>}
+        </div>
+      )}
       <p className={s.hint}>{m.segment === "ev" ? "Cevabını ailedeki herkes görür." : `Cevabın yalnızca ${TERMS[m.segment].org} yöneticilerine gider.`} İnternet yoksa bağlantı gelince gönderilir.</p>
     </section>
   );
 }
+
+// ---------------------------------------------------------------- grup sorumlusu yoklaması
 
 function ClassForm({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Site[]; say: (t: string) => void }) {
   const mySites = sites.filter((x) => m.siteIds.length === 0 || m.siteIds.includes(x.id));
@@ -245,12 +415,8 @@ function GuardianView({ m, ev, sites }: { m: Membership; ev: NabizEvent; sites: 
 
 /** Evde herkes ailenin durumunu görür: kim iyi, kimin yardıma ihtiyacı var. */
 function FamilyView({ m, ev }: { m: Membership; ev: NabizEvent }) {
-  const [rs, setRs] = useState<NabizResponse[]>([]);
-  useEffect(() => {
-    let off: (() => void) | undefined;
-    void import("@/data/nabiz").then(({ watchResponses }) => (off = watchResponses(m.orgId, ev.id, setRs)));
-    return () => off?.();
-  }, [m.orgId, ev.id]);
+  const rs = useResponses(m.orgId, ev.id);
+  const now = useNow(5000);
   const order: Record<NabizStatus, number> = { mahsur: 0, yardim: 1, guvende: 2 };
   return (
     <section className="panel">
@@ -258,16 +424,8 @@ function FamilyView({ m, ev }: { m: Membership; ev: NabizEvent }) {
       {rs.length === 0 ? (
         <p className={s.hint}>Henüz kimse durumunu bildirmedi. Cevaplar geldikçe burada görünür.</p>
       ) : (
-        <ul className={n.people}>
-          {[...rs].sort((a, b) => order[a.status] - order[b.status]).map((r) => (
-            <li key={r.uid}>
-              <span className={`chip ${r.status === "guvende" ? "ok" : ""}`}>{r.status === "guvende" ? "İyi" : r.status === "yardim" ? "Yardım lazım" : "Mahsur"}</span>
-              <span style={{ display: "flex", flexDirection: "column" }}>
-                <b>{r.name}</b>
-                <span className={s.hint}>{time(r.at)}{r.note ? ` · “${r.note}”` : ""}</span>
-              </span>
-            </li>
-          ))}
+        <ul className={n.feed}>
+          {[...rs].sort((a, b) => order[a.status] - order[b.status]).map((r) => <PersonRow key={r.uid} r={r} now={now} />)}
         </ul>
       )}
       <p className={s.hint} style={{ marginTop: 10 }}>{TERMS.ev.noCall}</p>
@@ -275,38 +433,72 @@ function FamilyView({ m, ev }: { m: Membership; ev: NabizEvent }) {
   );
 }
 
-function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Site[]; say: (t: string) => void }) {
-  const [rs, setRs] = useState<NabizResponse[]>([]);
-  const [classes, setClasses] = useState<ClassReport[]>([]);
-  const [memberCount, setMemberCount] = useState<number | null>(null);
-  const [confirm, setConfirm] = useState(false);
-  useEffect(() => {
-    const offs: (() => void)[] = [];
-    void import("@/data/nabiz").then(({ watchResponses, watchClasses }) => {
-      offs.push(watchResponses(m.orgId, ev.id, setRs));
-      offs.push(watchClasses(m.orgId, ev.id, setClasses));
-    });
-    if (allowed(m, "team.manage"))
-      void import("@/data/team").then(({ listMembers }) =>
-        listMembers(m.orgId).then((x) => setMemberCount(x.filter((y) => y.role !== "guardian").length)).catch(() => undefined),
-      );
-    return () => offs.forEach((f) => f());
-  }, [m.orgId, ev.id]); // eslint-disable-line react-hooks/exhaustive-deps
+function PersonRow({ r, now, extra, asDiv }: { r: NabizResponse; now: number; extra?: string; asDiv?: boolean }) {
+  const Tag = asDiv ? "div" : "li";
+  return (
+    <Tag className={`${n.personRow} ${n[`row_${r.status}`]}`}>
+      <span className={n.badge}>{LABEL[r.status]}</span>
+      <span className={n.rowMain}>
+        <b>{r.name}</b>
+        <span>{[extra, r.place, ago(r.at, now)].filter(Boolean).join(" · ")}</span>
+        {r.needs && r.needs.length > 0 && <span className={n.needs}>{r.needs.map((x) => <i key={x}>{x}</i>)}</span>}
+        {r.note && <span className={n.note}>“{r.note}”</span>}
+      </span>
+    </Tag>
+  );
+}
 
-  const counts = useMemo(() => {
-    const c = { guvende: 0, yardim: 0, mahsur: 0 };
-    for (const r of rs) c[r.status]++;
-    return c;
-  }, [rs]);
-  const urgent = rs.filter((r) => r.status !== "guvende").sort((a, b) => (a.status === "mahsur" ? -1 : 1) - (b.status === "mahsur" ? -1 : 1));
+// ---------------------------------------------------------------- yönetici paneli
+
+function Ring({ value, total }: { value: number; total: number | null }) {
+  const pct = total ? Math.min(100, Math.round((value / total) * 100)) : 0;
+  const r = 46, c = 2 * Math.PI * r;
+  return (
+    <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label={`Cevap oranı yüzde ${pct}`}>
+      <circle cx="56" cy="56" r={r} fill="none" stroke="var(--rule-2)" strokeWidth="10" />
+      <circle cx="56" cy="56" r={r} fill="none" stroke={pct >= 90 ? "#3fb27f" : pct >= 60 ? "#e2c044" : "var(--signal)"} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(pct / 100) * c} ${c}`} transform="rotate(-90 56 56)" style={{ transition: "stroke-dasharray .6s" }} />
+      <text x="56" y="54" textAnchor="middle" fontSize="26" fontWeight="700" fill="var(--ink)">%{pct}</text>
+      <text x="56" y="74" textAnchor="middle" fontSize="11" fill="var(--muted-2)">cevap verdi</text>
+    </svg>
+  );
+}
+
+const HANDLED_KEY = (eid: string) => `ra.nabiz.handled.${eid}`;
+
+function Board({ m, ev, sites, roster, now, say }: { m: Membership; ev: NabizEvent; sites: Site[]; roster: RosterPerson[] | null; now: number; say: (t: string) => void }) {
+  const rs = useResponses(m.orgId, ev.id);
+  const [classes, setClasses] = useState<ClassReport[]>([]);
+  const [confirm, setConfirm] = useState(false);
+  const [handled, setHandled] = useState<string[]>([]);
+  const [tab, setTab] = useState<"oncelik" | "bekleyen" | "akis">("oncelik");
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    void import("@/data/nabiz").then(({ watchClasses }) => (off = watchClasses(m.orgId, ev.id, setClasses)));
+    try { setHandled(JSON.parse(localStorage.getItem(HANDLED_KEY(ev.id)) ?? "[]")); } catch { /* yok */ }
+    return () => off?.();
+  }, [m.orgId, ev.id]);
+  const toggleHandled = (uid: string) => {
+    const next = handled.includes(uid) ? handled.filter((x) => x !== uid) : [...handled, uid];
+    setHandled(next);
+    try { localStorage.setItem(HANDLED_KEY(ev.id), JSON.stringify(next)); } catch { /* yok */ }
+  };
+
   const siteName = (id: string) => sites.find((x) => x.id === id)?.name ?? "";
-  const waiting = memberCount !== null ? Math.max(0, memberCount - rs.filter((r) => r.role !== "guardian").length) : null;
+  const scope = (p: { siteIds: string[] }) => ev.siteIds.length === 0 || p.siteIds.length === 0 || p.siteIds.some((x) => ev.siteIds.includes(x));
+  const expected = roster ? roster.filter(scope) : null;
+  const responded = new Set(rs.map((r) => r.uid));
+  const waiting = expected ? expected.filter((p) => !responded.has(p.uid)) : null;
+  const counts = { guvende: 0, yardim: 0, mahsur: 0 };
+  for (const r of rs) counts[r.status]++;
+  const total = expected ? Math.max(expected.length, rs.length) : null;
+  const urgent = rs.filter((r) => r.status !== "guvende").sort((a, b) => (a.status === "mahsur" ? 0 : 1) - (b.status === "mahsur" ? 0 : 1) || a.at.localeCompare(b.at));
+  const openUrgent = urgent.filter((r) => !handled.includes(r.uid)).length;
+  const groupTotals = classes.reduce((a, c) => ({ p: a.p + c.present, t: a.t + c.total }), { p: 0, t: 0 });
 
   async function end() {
     const { endEvent } = await import("@/data/nabiz");
     await endEvent(m.orgId, ev.id);
     if (ev.kind === "tatbikat") {
-      // Tatbikat, hazırlık seviyesi şartı olan "Nabız test edildi" kanıtını kampüslere işler.
       const targets = ev.siteIds.length ? ev.siteIds : sites.map((x) => x.id);
       const repo = getRepo();
       await Promise.all(
@@ -317,78 +509,101 @@ function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Si
         }),
       );
     }
-    say("Olay bitirildi");
+    say("Olay bitirildi. Raporu Geçmiş bölümünde bulabilirsin.");
   }
 
   return (
     <>
-      <section className={n.stats}>
-        <div><span className="label">Güvende</span><strong className="m ok">{counts.guvende}</strong></div>
-        <div><span className="label">Yardım lazım</span><strong className="m signal">{counts.yardim}</strong></div>
-        <div><span className="label">Mahsur</span><strong className="m signal">{counts.mahsur}</strong></div>
-        <div><span className="label">Cevap bekleniyor</span><strong className="m">{waiting ?? "—"}</strong></div>
+      <section className={n.top}>
+        <div className={n.ringBox}>
+          <Ring value={rs.length} total={total} />
+          <div>
+            <b className="m">{rs.length}{total !== null ? ` / ${total}` : ""}</b>
+            <span>kişi cevap verdi</span>
+          </div>
+        </div>
+        <div className={`${n.kpi} ${n.kSafe}`}><span>Güvende</span><strong className="m">{counts.guvende}</strong></div>
+        <div className={`${n.kpi} ${counts.yardim ? n.kHot : ""}`}><span>Yardım lazım</span><strong className="m">{counts.yardim}</strong></div>
+        <div className={`${n.kpi} ${counts.mahsur ? n.kHot : ""}`}><span>Mahsur</span><strong className="m">{counts.mahsur}</strong></div>
+        <div className={`${n.kpi} ${waiting && waiting.length ? n.kWarn : ""}`}><span>Haber yok</span><strong className="m">{waiting ? waiting.length : "—"}</strong></div>
       </section>
 
-      <div className={s.grid2} style={{ alignItems: "start" }}>
+      <div className={n.boardGrid}>
         <section className="panel">
-          <h2 className={s.h2}>Önce bunlar <span className={s.count}>{urgent.length}</span></h2>
-          {urgent.length === 0 ? (
-            <p className={s.hint}>Yardım isteyen ya da mahsur kalan yok.</p>
+          <div className={n.tabs} role="tablist">
+            <button type="button" role="tab" aria-selected={tab === "oncelik"} onClick={() => setTab("oncelik")}>Önce bunlar {openUrgent > 0 && <i className={n.tabHot}>{openUrgent}</i>}</button>
+            <button type="button" role="tab" aria-selected={tab === "bekleyen"} onClick={() => setTab("bekleyen")}>Haber alınamayan {waiting && waiting.length > 0 && <i>{waiting.length}</i>}</button>
+            <button type="button" role="tab" aria-selected={tab === "akis"} onClick={() => setTab("akis")}>Canlı akış <i>{rs.length}</i></button>
+          </div>
+
+          {tab === "oncelik" && (urgent.length === 0 ? (
+            <p className={n.allGood}>Şu an yardım isteyen ya da mahsur kalan yok.</p>
           ) : (
-            <ul className={s.list}>
+            <ul className={n.feed}>
               {urgent.map((r) => (
-                <li key={r.uid} className={s.item}>
-                  <span className={`${n.pill} ${r.status === "mahsur" ? n.pTrap : n.pHelp}`}>{r.status === "mahsur" ? "Mahsur" : "Yardım"}</span>
-                  <span className={s.itemMain}>
-                    <b>{r.name}</b>
-                    <span>{roleLabel(r.role, m.segment)} · {time(r.at)}{r.siteIds.length ? ` · ${r.siteIds.map(siteName).filter(Boolean).join(", ")}` : ""}</span>
-                    {r.note && <span style={{ color: "var(--ink)" }}>“{r.note}”</span>}
-                  </span>
+                <li key={r.uid} className={`${n.urgentItem} ${handled.includes(r.uid) ? n.handled : ""}`}>
+                  <PersonRow asDiv r={r} now={now} extra={[roleLabel(r.role, m.segment), r.siteIds.map(siteName).filter(Boolean).join(", ")].filter(Boolean).join(" · ")} />
+                  <button type="button" className="btn btn-sm" onClick={() => toggleHandled(r.uid)}>{handled.includes(r.uid) ? "✓ İlgileniliyor" : "İlgileniyorum"}</button>
                 </li>
               ))}
             </ul>
-          )}
+          ))}
+
+          {tab === "bekleyen" && (waiting === null ? (
+            <p className={s.hint}>Kişi listesi okunamadı. Ekip ekranından kişilerin kurumda kayıtlı olduğunu kontrol edin.</p>
+          ) : waiting.length === 0 ? (
+            <p className={n.allGood}>Listede herkesten haber alındı.</p>
+          ) : (
+            <>
+              <p className={s.hint}>Bu kişiler henüz durum bildirmedi. Telefonla ya da {TERMS[m.segment].leader.toLocaleLowerCase("tr")} aracılığıyla ulaşın.</p>
+              <ul className={n.waitList}>
+                {waiting.map((p) => (
+                  <li key={p.uid}>
+                    <span className={n.wDot} aria-hidden="true" />
+                    <b>{p.name}</b>
+                    <span>{roleLabel(p.role, m.segment)}{p.siteIds.length ? ` · ${p.siteIds.map(siteName).filter(Boolean).join(", ")}` : ""}{p.classes.length ? ` · ${p.classes.join(", ")}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ))}
+
+          {tab === "akis" && (rs.length === 0 ? <p className={s.hint}>Cevaplar geldikçe burada akacak.</p> : (
+            <ul className={n.feed}>
+              {[...rs].sort((a, b) => b.at.localeCompare(a.at)).map((r) => <PersonRow key={r.uid} r={r} now={now} extra={r.siteIds.map(siteName).filter(Boolean).join(", ")} />)}
+            </ul>
+          ))}
         </section>
 
         <section className="panel">
           <h2 className={s.h2}>{TERMS[m.segment].Group} yoklamaları <span className={s.count}>{classes.length}</span></h2>
           {classes.length === 0 ? (
-            <p className={s.hint}>Henüz {TERMS[m.segment].group} yoklaması girilmedi.</p>
+            <p className={s.hint}>Henüz {TERMS[m.segment].group} yoklaması girilmedi. {TERMS[m.segment].leader} kendi ekranından girer.</p>
           ) : (
-            <table>
-              <thead><tr><th>{TERMS[m.segment].Group}</th><th>Durum</th><th>{m.segment === "okul" ? "Teslim" : "Buluşma"}</th><th>Saat</th></tr></thead>
-              <tbody>
-                {[...classes].sort((a, b) => a.className.localeCompare(b.className, "tr")).map((c) => (
-                  <tr key={c.id}>
-                    <td><b>{c.className}</b><div className={s.hint}>{siteName(c.siteId)}</div></td>
-                    <td className={`m ${c.present === c.total ? "ok" : "signal"}`}>{c.present}/{c.total}</td>
-                    <td>{c.pickup ?? "—"}</td>
-                    <td className="m">{time(c.at)}</td>
-                  </tr>
+            <>
+              <p className={n.groupSum}><b className="m">{groupTotals.p}/{groupTotals.t}</b> kişi toplanma alanında{groupTotals.t > groupTotals.p ? <> · <b className="signal">{groupTotals.t - groupTotals.p} eksik</b></> : " · eksik yok"}</p>
+              <ul className={n.groups}>
+                {[...classes].sort((a, b) => (a.present === a.total ? 1 : 0) - (b.present === b.total ? 1 : 0) || a.className.localeCompare(b.className, "tr")).map((c) => (
+                  <li key={c.id}>
+                    <div className={n.gTop}><b>{c.className}</b><span className={`m ${c.present === c.total ? "ok" : "signal"}`}>{c.present}/{c.total}</span></div>
+                    <span className={n.gBar}><span style={{ width: `${(c.present / c.total) * 100}%`, background: c.present === c.total ? "#3fb27f" : "var(--signal)" }} /></span>
+                    <small>{[siteName(c.siteId), c.pickup, time(c.at)].filter(Boolean).join(" · ")}</small>
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+            </>
           )}
         </section>
       </div>
-
-      <section className="panel">
-        <h2 className={s.h2}>Güvende olanlar <span className={s.count}>{counts.guvende}</span></h2>
-        <div className={n.safeGrid}>
-          {rs.filter((r) => r.status === "guvende").map((r) => (
-            <span key={r.uid} className="chip ok">{r.name} · {time(r.at)}</span>
-          ))}
-          {counts.guvende === 0 && <p className={s.hint}>Henüz kimse “güvendeyim” demedi.</p>}
-        </div>
-      </section>
 
       {allowed(m, "nabiz.start") && (
         <section className="panel">
           <h2 className={s.h2}>Olayı bitir</h2>
           <p className={s.hint} style={{ marginBottom: 12 }}>
+            {waiting && waiting.length > 0 ? `${waiting.length} kişiden hâlâ haber yok. ` : ""}
             {ev.kind === "tatbikat"
-              ? `Tatbikat bitince ilgili ${TERMS[m.segment].sites} için “Nabız test edildi” kaydı düşer; bu, Örnek hazırlık seviyesinin şartlarından biridir.`
-              : "Herkesin durumu netleşince olayı bitir. Kayıtlar geçmişte kalır."}
+              ? `Tatbikat bitince ilgili ${TERMS[m.segment].sites} için “Nabız test edildi” kaydı düşer ve Geçmiş'te rapor oluşur.`
+              : "Herkesin durumu netleşince olayı bitir. Rapor Geçmiş bölümünde kalır."}
           </p>
           {confirm ? (
             <div className={s.actions}>
@@ -404,6 +619,8 @@ function Board({ m, ev, sites, say }: { m: Membership; ev: NabizEvent; sites: Si
   );
 }
 
+// ---------------------------------------------------------------- başlatma
+
 function StartForm({ m, sites, say }: { m: Membership; sites: Site[]; say: (t: string) => void }) {
   const t = TERMS[m.segment];
   const mySites = sites.filter((x) => m.role === "org_admin" || m.siteIds.includes(x.id));
@@ -411,15 +628,19 @@ function StartForm({ m, sites, say }: { m: Membership; sites: Site[]; say: (t: s
   const [title, setTitle] = useState("Deprem tatbikatı");
   const [chosen, setChosen] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [sure, setSure] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const presets = kind === "tatbikat" ? ["Deprem tatbikatı", "Yangın tatbikatı", "Tahliye tatbikatı"] : ["Deprem", "Yangın", "Tahliye", "Gaz kaçağı", "Sel"];
 
   useEffect(() => {
-    setTitle((prev) => (kind === "tatbikat" && prev === "Deprem" ? "Deprem tatbikatı" : kind === "gercek" && prev === "Deprem tatbikatı" ? "Deprem" : prev));
+    setTitle(kind === "tatbikat" ? "Deprem tatbikatı" : "Deprem");
+    setSure(false);
   }, [kind]);
 
   async function start(e: React.FormEvent) {
     e.preventDefault();
     if (title.trim().length < 2) return setErr("Olaya kısa bir ad ver.");
+    if (kind === "gercek" && !sure) return setSure(true);
     const siteIds = m.role === "org_admin" ? chosen : chosen.length ? chosen : mySites.map((x) => x.id);
     setBusy(true);
     setErr(null);
@@ -440,13 +661,19 @@ function StartForm({ m, sites, say }: { m: Membership; sites: Site[]; say: (t: s
       <form className={s.form} onSubmit={start}>
         <div className={n.kinds} role="radiogroup" aria-label="Olay türü">
           <button type="button" role="radio" aria-checked={kind === "tatbikat"} className={kind === "tatbikat" ? n.kOn : ""} onClick={() => setKind("tatbikat")}>
-            <b>Tatbikat</b><span>Deneme. Bitince “Nabız test edildi” kaydı düşer.</span>
+            <b>Tatbikat</b><span>Deneme. Ekranlarda tatbikat uyarısı çıkar, bitince “Nabız test edildi” kaydı ve rapor oluşur.</span>
           </button>
           <button type="button" role="radio" aria-checked={kind === "gercek"} className={`${kind === "gercek" ? n.kOnReal : ""}`} onClick={() => setKind("gercek")}>
             <b>Gerçek olay</b><span>Deprem, yangın, tahliye. Herkesin ekranı kırmızıya döner.</span>
           </button>
         </div>
-        <label className="field"><span>Başlık</span><input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} /></label>
+        <div className="field">
+          <span>Olay</span>
+          <div className={n.chips}>
+            {presets.map((p) => <button key={p} type="button" aria-pressed={title === p} onClick={() => setTitle(p)}>{p}</button>)}
+          </div>
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} aria-label="Olay adı" />
+        </div>
         {mySites.length > 1 && (
           <div className="field">
             <span>{t.Sites} {m.role === "org_admin" ? "(seçmezsen tüm kurum)" : ""}</span>
@@ -460,19 +687,24 @@ function StartForm({ m, sites, say }: { m: Membership; sites: Site[]; say: (t: s
             </div>
           </div>
         )}
+        {sure && <p className={n.sure}>Bu bir <b>gerçek olay</b> bildirimi. Herkesin ekranında acil durum uyarısı çıkacak. Gerçek bir tehlike varsa önce 112&apos;yi arayın. Emin misiniz?</p>}
         {err && <p className={s.err} role="alert">{err}</p>}
         <div className={s.actions}>
           <button type="submit" className={`btn ${kind === "gercek" ? "btn-signal" : "btn-ink"}`} disabled={busy}>
-            {busy ? "Başlatılıyor…" : kind === "gercek" ? "Gerçek olayı bildir" : "Tatbikatı başlat"}
+            {busy ? "Başlatılıyor…" : kind === "gercek" ? (sure ? "Evet, gerçek olayı bildir" : "Gerçek olayı bildir") : "Tatbikatı başlat"}
           </button>
+          {sure && <button type="button" className="btn" onClick={() => setSure(false)}>Vazgeç</button>}
         </div>
       </form>
     </section>
   );
 }
 
-function History({ m }: { m: Membership }) {
+// ---------------------------------------------------------------- geçmiş ve rapor
+
+function History({ m, roster, sites }: { m: Membership; roster: RosterPerson[] | null; sites: Site[] }) {
   const [evs, setEvs] = useState<NabizEvent[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
   useEffect(() => {
     let off: (() => void) | undefined;
     void import("@/data/nabiz").then(({ watchRecent }) => (off = watchRecent(m.orgId, setEvs)));
@@ -482,15 +714,74 @@ function History({ m }: { m: Membership }) {
   if (past.length === 0) return null;
   return (
     <section className="panel">
-      <h2 className={s.h2}><Icon name="clock" size={20} />Geçmiş</h2>
+      <h2 className={s.h2}><Icon name="clock" size={20} />Geçmiş ve raporlar</h2>
       <ul className={s.list}>
         {past.map((e) => (
-          <li key={e.id} className={s.item}>
-            <span className={`chip ${e.kind === "gercek" ? "sig" : ""}`}>{e.kind === "gercek" ? "Gerçek" : "Tatbikat"}</span>
-            <span className={s.itemMain}><b>{e.title}</b><span>{dateTime(e.startedAt)} – {time(e.endedAt)} · {e.startedByName}</span></span>
+          <li key={e.id} className={n.histItem}>
+            <button type="button" className={n.histBtn} onClick={() => setOpen(open === e.id ? null : e.id)} aria-expanded={open === e.id}>
+              <span className={`chip ${e.kind === "gercek" ? "sig" : ""}`}>{e.kind === "gercek" ? "Gerçek" : "Tatbikat"}</span>
+              <span className={s.itemMain}><b>{e.title}</b><span>{dateTime(e.startedAt)} – {time(e.endedAt)} · {e.startedByName}</span></span>
+              <span className={n.histCta}>{open === e.id ? "Kapat" : "Raporu gör"}</span>
+            </button>
+            {open === e.id && <Report m={m} ev={e} roster={roster} sites={sites} />}
           </li>
         ))}
       </ul>
     </section>
+  );
+}
+
+function Report({ m, ev, roster, sites }: { m: Membership; ev: NabizEvent; roster: RosterPerson[] | null; sites: Site[] }) {
+  const rs = useResponses(m.orgId, ev.id);
+  const [classes, setClasses] = useState<ClassReport[]>([]);
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    void import("@/data/nabiz").then(({ watchClasses }) => (off = watchClasses(m.orgId, ev.id, setClasses)));
+    return () => off?.();
+  }, [m.orgId, ev.id]);
+  const r = useMemo(() => {
+    const t0 = new Date(ev.startedAt).getTime();
+    const end = ev.endedAt ? new Date(ev.endedAt).getTime() : Date.now();
+    const scope = (p: { siteIds: string[] }) => ev.siteIds.length === 0 || p.siteIds.length === 0 || p.siteIds.some((x) => ev.siteIds.includes(x));
+    const expected = roster ? roster.filter(scope) : null;
+    const total = expected ? Math.max(expected.length, rs.length) : rs.length;
+    const times = rs.map((x) => new Date(x.at).getTime() - t0).filter((x) => x >= 0).sort((a, b) => a - b);
+    const at = (p: number) => {
+      const need = Math.ceil(total * p);
+      return need > 0 && times.length >= need ? times[need - 1] : null;
+    };
+    const missing = expected ? expected.filter((p) => !rs.some((x) => x.uid === p.uid)) : [];
+    return { duration: end - t0, total, rate: total ? Math.round((rs.length / total) * 100) : 0, t50: at(0.5), t90: at(0.9), last: times.length ? times[times.length - 1] : null, help: rs.filter((x) => x.status !== "guvende"), missing };
+  }, [rs, roster, ev]);
+  const siteName = (id: string) => sites.find((x) => x.id === id)?.name ?? "";
+  const groupMissing = classes.filter((c) => c.present < c.total);
+  const lessons: string[] = [];
+  if (r.rate < 90) lessons.push(`Cevap oranı %${r.rate}: kişilerin uygulamayı telefonuna eklediğinden ve giriş yaptığından emin olun.`);
+  if (r.t90 === null || (r.t90 ?? 0) > 5 * 60_000) lessons.push("Herkesin %90'ından haber almak 5 dakikadan uzun sürdü ya da hiç ulaşılamadı: yoklama sorumlularını ve alternatif haberleşmeyi gözden geçirin.");
+  if (groupMissing.length) lessons.push(`${groupMissing.length} ${TERMS[m.segment].group} yoklamasında eksik vardı: eksiklerin nerede olduğu tatbikat değerlendirmesinde konuşulmalı.`);
+  if (r.help.length) lessons.push(`${r.help.length} kişi yardım istedi ya da mahsur kaldı: bu yerler bina modelinde ve Eylemler'de kontrol edilmeli.`);
+  if (!lessons.length) lessons.push("Nabız beklendiği gibi çalıştı. Bir sonraki tatbikatta habersiz deneme yapılabilir.");
+
+  return (
+    <div className={n.report}>
+      <div className={n.repStats}>
+        <div><span>Süre</span><b className="m">{mmss(r.duration)}</b></div>
+        <div><span>Cevap oranı</span><b className="m">%{r.rate}</b><small>{rs.length}/{r.total}</small></div>
+        <div><span>%50'ye ulaşma</span><b className="m">{r.t50 !== null ? mmss(r.t50) : "—"}</b></div>
+        <div><span>%90'a ulaşma</span><b className="m">{r.t90 !== null ? mmss(r.t90) : "ulaşılamadı"}</b></div>
+        <div><span>Yardım / mahsur</span><b className={`m ${r.help.length ? "signal" : ""}`}>{r.help.length}</b></div>
+      </div>
+      {r.help.length > 0 && (
+        <div><b>Yardım isteyenler</b><ul className={n.repList}>{r.help.map((x) => <li key={x.uid}>{x.name} · {LABEL[x.status]}{x.place ? ` · ${x.place}` : ""}{x.note ? ` · “${x.note}”` : ""}</li>)}</ul></div>
+      )}
+      {r.missing.length > 0 && (
+        <div><b>Haber alınamayanlar ({r.missing.length})</b><ul className={n.repList}>{r.missing.map((x) => <li key={x.uid}>{x.name}{x.siteIds.length ? ` · ${x.siteIds.map(siteName).filter(Boolean).join(", ")}` : ""}</li>)}</ul></div>
+      )}
+      {classes.length > 0 && (
+        <div><b>{TERMS[m.segment].Group} yoklamaları</b><ul className={n.repList}>{classes.map((c) => <li key={c.id}>{c.className}: {c.present}/{c.total}{c.pickup ? ` · ${c.pickup}` : ""}</li>)}</ul></div>
+      )}
+      <div className={n.lessons}><b>Değerlendirme</b><ul>{lessons.map((l) => <li key={l}>{l}</li>)}</ul></div>
+      <div className={s.actions}><button type="button" className="btn btn-sm" onClick={() => window.print()}>Yazdır / PDF</button></div>
+    </div>
   );
 }

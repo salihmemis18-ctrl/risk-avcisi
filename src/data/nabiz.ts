@@ -99,7 +99,7 @@ export async function endEvent(orgId: string, eventId: string) {
 export async function respond(
   orgId: string,
   eventId: string,
-  p: { uid: string; name: string; role: Role; status: NabizStatus; note?: string; siteIds: string[] },
+  p: { uid: string; name: string; role: Role; status: NabizStatus; note?: string; siteIds: string[]; place?: string; needs?: string[] },
 ) {
   if (demoActive()) return demo.respond(orgId, eventId, p);
   const r: Omit<NabizResponse, "uid"> = {
@@ -109,6 +109,8 @@ export async function respond(
     at: new Date().toISOString(),
     siteIds: p.siteIds,
     ...(p.note ? { note: p.note.slice(0, 300) } : {}),
+    ...(p.place ? { place: p.place.slice(0, 60) } : {}),
+    ...(p.needs?.length ? { needs: p.needs.slice(0, 6).map((x) => x.slice(0, 40)) } : {}),
   };
   // Çevrimdışıyken de sıraya alınır; arayüz beklemez. Sunucu reddederse çağıran haberdar olur.
   return setDoc(doc(firebase().db, "orgs", orgId, "nabiz", eventId, "responses", p.uid), r);
@@ -128,3 +130,18 @@ export const STATUS_LABEL: Record<NabizStatus, string> = {
   yardim: "Yardım lazım",
   mahsur: "Mahsur kaldı",
 };
+
+export interface RosterPerson {
+  uid: string;
+  name: string;
+  role: Role;
+  siteIds: string[];
+  classes: string[];
+}
+
+/** Nabız'a cevap vermesi beklenen kişiler (veliler hariç). Yalnızca yöneticiler okuyabilir. */
+export async function listRoster(orgId: string): Promise<RosterPerson[]> {
+  if (demoActive()) return demo.roster(orgId);
+  const { listMembers } = await import("./team");
+  return (await listMembers(orgId)).filter((x) => x.role !== "guardian").map(({ uid, name, role, siteIds, classes }) => ({ uid, name, role, siteIds, classes }));
+}

@@ -69,7 +69,7 @@ export function watchClasses(_orgId: string, eid: string, cb: (r: ClassReport[])
   return subscribe(() => cb(Object.values(load().classes[eid] ?? {}).filter(due)));
 }
 
-type Person = [string, Role, string, NabizStatus, string?];
+type Person = [string, Role, string, NabizStatus | null, string?, string?, string[]?];
 type Group = [string, string, number, number, string?];
 
 /** Tanıtımdaki her örnek kurum için örnek kişiler ve yoklama birimleri. */
@@ -80,10 +80,12 @@ const SAMPLE: Record<string, { people: Person[]; groups: Group[] }> = {
       ["Mehmet Demir", "staff", "kadikoy", "guvende"],
       ["Zeynep Arslan", "staff", "kadikoy", "guvende"],
       ["Hakan Yıldız", "site_admin", "kadikoy", "guvende"],
-      ["Elif Şahin", "staff", "kadikoy", "yardim", "B blok 2. kat, merdivende düştü, bileği ağrıyor"],
+      ["Elif Şahin", "staff", "kadikoy", "yardim", "B blok 2. kat, merdivende düştü, bileği ağrıyor", "Binanın içinde", ["Yaralıyım"]],
       ["Burak Çelik", "staff", "atasehir", "guvende"],
       ["Selin Aydın", "staff", "atasehir", "guvende"],
-      ["Murat Koç", "staff", "atasehir", "mahsur", "Spor salonu deposu, kapı sıkıştı. 2 öğrenci yanımda, iyiyiz"],
+      ["Murat Koç", "staff", "atasehir", "mahsur", "Spor salonu deposu, kapı sıkıştı. 2 öğrenci yanımda, iyiyiz", "Binanın içinde", ["Yanımda öğrenci var", "Kapı sıkıştı"]],
+      ["Kerem Aslan", "staff", "kadikoy", null],
+      ["Nur Yılmaz", "staff", "atasehir", null],
       ["Deniz Öztürk", "staff", "beylikduzu", "guvende"],
       ["Gül Erdem", "staff", "beylikduzu", "guvende"],
     ],
@@ -100,7 +102,8 @@ const SAMPLE: Record<string, { people: Person[]; groups: Group[] }> = {
       ["Canan Aksoy", "staff", "genel-merkez", "guvende"],
       ["Emre Tunç", "staff", "genel-merkez", "guvende"],
       ["Seda Polat", "site_admin", "genel-merkez", "guvende"],
-      ["Okan Er", "staff", "genel-merkez", "yardim", "6. kat toplantı odası, tavan paneli düştü, kolum kesildi"],
+      ["Okan Er", "staff", "genel-merkez", "yardim", "6. kat toplantı odası, tavan paneli düştü, kolum kesildi", "Binanın içinde", ["Yaralıyım", "İlk yardım lazım"]],
+      ["Pelin Su", "staff", "genel-merkez", null],
       ["Kemal Uysal", "staff", "gebze-fabrika", "guvende"],
       ["Fatma Doğan", "staff", "gebze-fabrika", "guvende"],
       ["Ali Rıza Kara", "site_admin", "gebze-fabrika", "guvende"],
@@ -135,7 +138,8 @@ const SAMPLE: Record<string, { people: Person[]; groups: Group[] }> = {
       ["Anne", "staff", "evimiz", "guvende"],
       ["Baba", "staff", "evimiz", "guvende", "İşteyim, iyiyim. Eve yürüyerek geliyorum"],
       ["Elif (16)", "staff", "evimiz", "guvende", "Okulun bahçesindeyim, öğretmenimle"],
-      ["Babaanne", "guardian", "evimiz", "yardim", "Evdeyim, merdivenden inemiyorum"],
+      ["Babaanne", "staff", "evimiz", "yardim", "Evdeyim, merdivenden inemiyorum", "Evde", ["Hareket edemiyorum"]],
+      ["Can (9)", "staff", "evimiz", null],
     ],
     groups: [],
   },
@@ -156,9 +160,10 @@ export async function startEvent(orgId: string, p: { kind: NabizKind; title: str
   s.events.push({ orgId, id, kind: p.kind, title: p.title, siteIds: p.siteIds, startedAt: at(0), startedBy: p.uid, startedByName: p.name, active: true } as NabizEvent);
   s.responses[id] = {};
   const sample = SAMPLE[orgId] ?? SAMPLE.ornek;
-  sample.people.filter(([, , site]) => inScope(site)).forEach(([name, role, site, status, note], i) => {
+  sample.people.forEach(([name, role, site, status, note, place, needs], i) => {
+    if (!status || !inScope(site)) return;
     const uid = `ornek-${i}`;
-    s.responses[id][uid] = { uid, name, role, status, at: at(2 + i * 1.5), siteIds: [site], ...(note ? { note } : {}) };
+    s.responses[id][uid] = { uid, name, role, status, at: at(2 + i * 1.5), siteIds: [site], ...(note ? { note } : {}), ...(place ? { place } : {}), ...(needs ? { needs } : {}) };
   });
   s.classes[id] = {};
   sample.groups.filter(([site]) => inScope(site)).forEach(([siteId, className, present, total, pickup], i) => {
@@ -182,11 +187,11 @@ export async function endEvent(_orgId: string, eid: string) {
 export async function respond(
   _orgId: string,
   eid: string,
-  p: { uid: string; name: string; role: Role; status: NabizStatus; note?: string; siteIds: string[] },
+  p: { uid: string; name: string; role: Role; status: NabizStatus; note?: string; siteIds: string[]; place?: string; needs?: string[] },
 ) {
   const s = load();
   s.responses[eid] = s.responses[eid] ?? {};
-  s.responses[eid][p.uid] = { uid: p.uid, name: p.name, role: p.role, status: p.status, at: new Date().toISOString(), siteIds: p.siteIds, ...(p.note ? { note: p.note } : {}) };
+  s.responses[eid][p.uid] = { uid: p.uid, name: p.name, role: p.role, status: p.status, at: new Date().toISOString(), siteIds: p.siteIds, ...(p.note ? { note: p.note } : {}), ...(p.place ? { place: p.place } : {}), ...(p.needs?.length ? { needs: p.needs } : {}) };
   save(s);
 }
 
@@ -200,4 +205,10 @@ export async function reportClass(_orgId: string, eid: string, r: Omit<ClassRepo
 
 export function resetDemoNabiz() {
   save({ events: [], responses: {}, classes: {} });
+}
+
+/** Tanıtım kurumunun Nabız listesi: örnek kişiler (bazıları hiç cevap vermez). */
+export async function roster(orgId: string) {
+  const sample = SAMPLE[orgId] ?? SAMPLE.ornek;
+  return sample.people.map(([name, role, site], i) => ({ uid: `ornek-${i}`, name, role, siteIds: [site], classes: [] as string[] }));
 }

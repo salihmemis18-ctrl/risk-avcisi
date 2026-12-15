@@ -209,6 +209,10 @@ export interface NabizResponse {
   at: string;
   note?: string;
   siteIds: string[];
+  /** Nerede: toplanma alanı, bina içi vb. */
+  place?: string;
+  /** Neye ihtiyacı var: yaralı, ilk yardım… */
+  needs?: string[];
 }
 
 /** Öğretmenin sınıf yoklaması. Veli bunu görür. */
