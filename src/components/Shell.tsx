@@ -93,7 +93,12 @@ export default function Shell({
   const live = useActiveNabiz(m);
   const items = NAV.filter((n) => canAny(m, n.need));
   // Telefonda alt menü: en fazla 4 sekme + Hesap.
-  const mobile = items.filter((n) => n.key !== "ekip" && n.key !== "kurum").slice(0, 4);
+  // Öncelik: genel bakış, tarama (yoksa eylemler), Nabız, risk bildir. Gerisi "Hesap" ekranında.
+  const pick = (k: NavKey) => items.find((n) => n.key === k);
+  const mobile = [pick("panel"), pick("saha") ?? pick("eylemler"), pick("nabiz"), pick("bildir")]
+    .filter((n): n is (typeof items)[number] => !!n)
+    .concat(items.filter((n) => !["panel", "saha", "eylemler", "nabiz", "bildir", "ekip", "kurum"].includes(n.key)))
+    .slice(0, 4);
   const initial = (m?.name || "?").slice(0, 1).toLocaleUpperCase("tr");
 
   return (

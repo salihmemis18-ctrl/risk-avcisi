@@ -29,7 +29,11 @@ function Profil({ m }: { m: Membership }) {
     { href: "/ozet", icon: "doc", label: `${TERMS[m.segment].summary} (PDF, Excel)`, show: allowed(m, "report.view") },
     { href: "/rapor", icon: "doc", label: "Rapor", show: allowed(m, "report.view") },
     { href: "/kayit", icon: "clock", label: "İşlem kaydı", show: allowed(m, "org.manage") },
+    { href: "/saha", icon: "scan", label: m.segment === "ev" ? "Ev taraması" : "Saha taraması", show: allowed(m, "saha.answer") },
     { href: "/eylemler", icon: "check", label: "Eylemler", show: allowed(m, "finding.view") },
+    { href: "/bildir", icon: "alert", label: "Risk bildir", show: allowed(m, "risk.report") },
+    { href: "/siper", icon: "layers", label: "SİPER", show: allowed(m, "finding.view") },
+    { href: "/rehber", icon: "book", label: "Rehber", show: allowed(m, "panel.view") || allowed(m, "guardian.view") },
     { href: "/nabiz", icon: "pulse", label: "Nabız", show: allowed(m, "nabiz.respond") || allowed(m, "guardian.view") },
     { href: "/gizlilik", icon: "shield", label: "Gizlilik ve KVKK", show: true },
   ];

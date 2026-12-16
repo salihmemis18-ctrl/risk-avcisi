@@ -20,7 +20,7 @@ export default function KurumPage() {
   const { demo } = useAuth();
   return (
     <Shell active="kurum">
-      {(m) => (!allowed(m, "org.manage") ? <Redirect to="/profil" /> : demo ? <div className={s.empty}><b>{m.segment === "ev" ? "Aile ayarları" : `${TERMS[m.segment].Org} ayarları`} canlı sürümde</b>Demo modunda değiştirilemez.</div> : <Kurum m={m} />)}
+      {(m) => (!allowed(m, "org.manage") ? <Redirect to="/profil" /> : demo ? <div className={s.empty}><b>{m.segment === "ev" ? "Aile ayarları" : `${TERMS[m.segment].Org} ayarları`} canlı sürümde</b>Demo modunda değiştirilemez.{m.segment !== "ev" && <> QR afişini ve afişten açılan bildirim sayfasını yine de deneyebilirsiniz.<div style={{ marginTop: 14 }}><Link href="/afis" className="btn btn-ink">QR afişini dene</Link></div></>}</div> : <Kurum m={m} />)}
     </Shell>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import Shell from "@/components/Shell";
 import { allowed, useAuth } from "@/components/AuthProvider";
 import { Redirect } from "@/components/EmptyOrg";
@@ -75,6 +76,12 @@ function Bildir({ m }: { m: Membership }) {
           Gözüne çarpan her tehlikeyi bildir: {m.segment === "ev" ? "sabitlenmemiş dolap, bozuk priz, gaz kokusu yapan ocak" : "sabitlenmemiş dolap, kapalı acil çıkış, açık kablo"}. {m.segment === "ev" ? "Aile yöneticisi görür," : "Sorumlu kişi görür,"} gerekirse bulguya çevirir ve
           sonucu sana bildirir.
         </p>
+        {allowed(m, "org.manage") && m.segment !== "ev" && (
+          <p style={{ marginTop: 12 }}>
+            <Link href="/afis" className="btn btn-sm">QR afişi yazdır</Link>{" "}
+            <span className="muted" style={{ fontSize: 14 }}>Koridorlara asılan afişi okutan herkes, giriş yapmadan bildirebilir.</span>
+          </p>
+        )}
       </header>
       <PageHelp id="bildir">
               <p>Bir tehlike mi gördünüz? {m.segment === "ev" ? "Gevşek bir korkuluk, bozuk bir priz, devrilebilecek bir dolap." : "Kırık bir korkuluk, kilitli bir çıkış, açıkta bir kablo."} Yerini ve ne gördüğünüzü yazın, mümkünse fotoğraf ekleyin. {TERMS[m.segment].admin} değerlendirir ve size sonucu bildirir.</p>
@@ -136,7 +143,7 @@ function Bildir({ m }: { m: Membership }) {
       {tab === "gelen" && triage && (
         <section className={s.stack}>
           {incoming === null ? <p className="muted">Yükleniyor…</p> : fresh.length === 0 ? (
-            <p className={s.empty}>{m.segment === "ev" ? "Bekleyen bildirim yok. Aile üyeleri gördükleri riskleri buradan bildirebilir." : `Bekleyen bildirim yok. QR afişlerini Ayarlar’dan yazdırıp ${t.site} içinde görünür yerlere asarsanız herkes bildirebilir.`}</p>
+            <p className={s.empty}>{m.segment === "ev" ? "Bekleyen bildirim yok. Aile üyeleri gördükleri riskleri buradan bildirebilir." : `Bekleyen bildirim yok. yukarıdaki QR afişini yazdırıp ${t.site} içinde görünür yerlere asarsanız herkes bildirebilir.`}</p>
           ) : (
             <ul className={s.list}>
               {fresh.map((r) => (
