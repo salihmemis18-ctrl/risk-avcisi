@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TilesRenderer } from "3d-tiles-renderer";
-import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, ReorientationPlugin, UpdateOnChangePlugin } from "3d-tiles-renderer/plugins";
+import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, ReorientationPlugin } from "3d-tiles-renderer/plugins";
 import s from "./realtwin.module.css";
 
 export const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
@@ -153,8 +153,22 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     if (GOOGLE_KEY) tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: GOOGLE_KEY, autoRefreshToken: true }));
     else tiles.registerPlugin(new CesiumIonAuthPlugin({ apiToken: ION_TOKEN, assetId: ION_GOOGLE_ASSET, autoRefreshToken: true }));
     tiles.registerPlugin(new ReorientationPlugin({ lat: loc.lat * THREE.MathUtils.DEG2RAD, lon: loc.lon * THREE.MathUtils.DEG2RAD, recenter: true }));
-    tiles.registerPlugin(new UpdateOnChangePlugin());
     tiles.addEventListener("load-error", () => setFailed(true));
+    // Ayrıntı seviyesi: düşük değer = daha keskin görüntü (önerilen ayar 20, bulanık kalıyordu).
+    tiles.errorTarget = 6;
+    tiles.addEventListener("load-tileset", () => {
+      tiles.errorTarget = 6;
+    });
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    tiles.addEventListener("load-model", (e: { scene?: THREE.Object3D }) => {
+      e.scene?.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined;
+        if (m?.map) {
+          m.map.anisotropy = maxAniso;
+          m.map.needsUpdate = true;
+        }
+      });
+    });
     scene.add(tiles.group);
     (window as unknown as { __twin?: unknown }).__twin = { tiles, camera, scene };
     tiles.setCamera(camera);
@@ -211,7 +225,7 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     const resetView = () => {
       const g = groundY ?? 0;
       controls.target.set(0, g + 10, 0);
-      camera.position.set(260, g + 260, 300);
+      camera.position.set(150, g + 170, 190);
       controls.update();
     };
 
@@ -272,6 +286,7 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
         const a = tiles.getAttributions().filter((x) => x.type === "string").map((x) => String(x.value)).join(" ");
         setCredits(a);
       }
+      if (tiles.errorTarget !== 6) tiles.errorTarget = 6;
       controls.update();
       camera.updateMatrixWorld();
       tiles.update();
