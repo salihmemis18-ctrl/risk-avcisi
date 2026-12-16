@@ -186,11 +186,13 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     // yerden yükseklik: binanın tam ortasına aşağı doğru ışın
     const ray = new THREE.Raycaster();
     let groundY: number | null = null;
+    // Harita yerine oturmadan önceki kaba küre isabetlerini at: İstanbul'da zemin ±1500 m içindedir.
     const findGround = () => {
       ray.set(new THREE.Vector3(0, 4000, 0), new THREE.Vector3(0, -1, 0));
-      const hit = ray.intersectObject(tiles.group, true)[0];
+      const hit = ray.intersectObjects([tiles.group], true).find((h) => Math.abs(h.point.y) < 1500);
       return hit ? hit.point.y : null;
     };
+    let touched = false;
 
     // tehlike halkaları
     const ringGroup = new THREE.Group();
@@ -208,6 +210,7 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     let pickCb: ((p: THREE.Vector3) => void) | null = null;
     let down: { x: number; y: number } | null = null;
     const onDown = (e: PointerEvent) => {
+      touched = true;
       down = { x: e.clientX, y: e.clientY };
       controls.autoRotate = false;
     };
@@ -272,14 +275,16 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     let raf = 0, t = 0;
     const tick = () => {
       raf = requestAnimationFrame(tick);
-      if (groundY == null && ++t % 15 === 0) {
+      // İlk 30 saniye zemini ara ve ayrıntı geldikçe düzelt; kullanıcı dokunduysa kamerayı oynatma.
+      if (++t % 30 === 0 && t < 1800) {
         const g = findGround();
-        if (g != null) {
+        if (g != null && (groundY == null || Math.abs(g - groundY) > 4)) {
+          const first = groundY == null;
           groundY = g;
           ringGroup.position.y = g + 1.5;
-          ringGroup.visible = true;
-          resetView();
-          setReady(true);
+          if (first) ringGroup.visible = true;
+          if (first || !touched) resetView();
+          if (first) setReady(true);
         }
       }
       if (t % 60 === 0) {
