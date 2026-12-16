@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AREA_BY_ID, areaNo, areaName, itemFor } from "@/core/checklist";
@@ -100,7 +102,10 @@ export default function SiperPage() {
                 <PageHelp id="bina">
                   <p>Eksikler sahada yazılan yere göre bloğa ve kata yerleşir. <b>“Deprem senaryosunu oynat”</b> sarsıntı sırasında ve sonrasında devreye girecek eksikleri sırayla gösterir. Bu bir yapısal analiz değildir.</p>
                 </PageHelp>
-                <Model key={row.site.id} row={row} segment={m.segment} canEdit={allowed(m, "org.manage")} onSaved={reload} orgId={org.id} />
+                <TwinTabs
+                  real={<RealTwin key={row.site.id} storeKey={`ra.twin.${org.id}.${row.site.id}`} siteName={row.site.name} canEdit={allowed(m, "org.manage") || allowed(m, "saha.answer")} />}
+                  model={<Model key={row.site.id} row={row} segment={m.segment} canEdit={allowed(m, "org.manage")} onSaved={reload} orgId={org.id} />}
+                />
               </>
             )}
             {tab === "optimizasyon" && <Optimizer row={row} />}
@@ -110,6 +115,38 @@ export default function SiperPage() {
         );
       }}
     </Shell>
+  );
+}
+
+// ---------------------------------------------------------------- dijital tesis: gerçek konum / bina modeli
+
+const RealTwin = dynamic(() => import("@/components/RealTwin"), { ssr: false, loading: () => <p className="muted">Gerçek konum hazırlanıyor…</p> });
+
+function TwinTabs({ real, model }: { real: React.ReactNode; model: React.ReactNode }) {
+  const [v, setV] = useState<"gercek" | "model">(() => {
+    try {
+      if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY) return "model";
+      return (window.localStorage.getItem("ra.twin.view") as "gercek" | "model") || "gercek";
+    } catch {
+      return "gercek";
+    }
+  });
+  const pick = (x: "gercek" | "model") => {
+    setV(x);
+    try {
+      window.localStorage.setItem("ra.twin.view", x);
+    } catch {
+      /* yok */
+    }
+  };
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div className={styles.twinSwitch} role="tablist" aria-label="Görünüm">
+        <button type="button" role="tab" aria-selected={v === "gercek"} onClick={() => pick("gercek")}>Gerçek konum <small>3B şehir</small></button>
+        <button type="button" role="tab" aria-selected={v === "model"} onClick={() => pick("model")}>Bina modeli <small>blok ve katlar</small></button>
+      </div>
+      {v === "gercek" ? real : model}
+    </div>
   );
 }
 

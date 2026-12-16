@@ -151,3 +151,9 @@
 .aiOrb { width: 46px; height: 46px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c8fff0, #3fd08a 35%, #0ea5e9 70%, #312e81); box-shadow: 0 0 26px rgba(63, 208, 138, 0.6); display: grid; place-items: center; flex-shrink: 0; animation: orb 3.2s ease-in-out infinite; }
 .aiOrb span { width: 15px; height: 15px; border-radius: 50%; background: rgba(255,255,255,.85); filter: blur(2px); }
 @keyframes orb { 50% { transform: scale(1.07); box-shadow: 0 0 38px rgba(56, 189, 248, 0.7); } }
+
+/* Dijital tesis görünüm seçici */
+.twinSwitch { display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--rule); border-radius: 14px; align-self: flex-start; flex-wrap: wrap; }
+.twinSwitch button { font: inherit; font-size: 14px; font-weight: 600; border: 0; background: none; color: inherit; padding: 9px 16px; border-radius: 10px; cursor: pointer; display: flex; gap: 8px; align-items: baseline; min-height: 40px; }
+.twinSwitch button small { font-weight: 400; font-size: 12px; opacity: 0.65; }
+.twinSwitch button[aria-selected="true"] { background: var(--ink, #111); color: var(--paper, #fff); }
