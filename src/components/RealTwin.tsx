@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TilesRenderer } from "3d-tiles-renderer";
-import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, ReorientationPlugin, TilesFadePlugin, UpdateOnChangePlugin } from "3d-tiles-renderer/plugins";
+import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, ReorientationPlugin, UpdateOnChangePlugin } from "3d-tiles-renderer/plugins";
 import s from "./realtwin.module.css";
 
 export const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
@@ -153,10 +153,10 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     if (GOOGLE_KEY) tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: GOOGLE_KEY, autoRefreshToken: true }));
     else tiles.registerPlugin(new CesiumIonAuthPlugin({ apiToken: ION_TOKEN, assetId: ION_GOOGLE_ASSET, autoRefreshToken: true }));
     tiles.registerPlugin(new ReorientationPlugin({ lat: loc.lat * THREE.MathUtils.DEG2RAD, lon: loc.lon * THREE.MathUtils.DEG2RAD, recenter: true }));
-    tiles.registerPlugin(new TilesFadePlugin());
     tiles.registerPlugin(new UpdateOnChangePlugin());
     tiles.addEventListener("load-error", () => setFailed(true));
     scene.add(tiles.group);
+    (window as unknown as { __twin?: unknown }).__twin = { tiles, camera, scene };
     tiles.setCamera(camera);
     tiles.setResolutionFromRenderer(camera, renderer);
 
