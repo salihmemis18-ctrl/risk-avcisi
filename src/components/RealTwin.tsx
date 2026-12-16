@@ -216,10 +216,16 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     };
 
     api.current = {
-      setRings: (on) => (ringGroup.visible = on && groundY != null),
-      spin: (on) => (controls.autoRotate = on),
+      setRings: (on) => {
+        ringGroup.visible = on && groundY != null;
+      },
+      spin: (on) => {
+        controls.autoRotate = on;
+      },
       reset: resetView,
-      pick: (cb) => (pickCb = cb),
+      pick: (cb) => {
+        pickCb = cb;
+      },
     };
 
     // etiketleri ekrana yansıt
@@ -294,8 +300,12 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     };
   }, [loc.lat, loc.lon]);
 
-  useEffect(() => api.current?.setRings(rings), [rings, ready]);
-  useEffect(() => api.current?.spin(spin), [spin]);
+  useEffect(() => {
+    api.current?.setRings(rings);
+  }, [rings, ready]);
+  useEffect(() => {
+    api.current?.spin(spin);
+  }, [spin]);
   useEffect(() => {
     if (!adding) {
       api.current?.pick(null);
