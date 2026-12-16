@@ -125,7 +125,7 @@ const RealTwin = dynamic(() => import("@/components/RealTwin"), { ssr: false, lo
 function TwinTabs({ real, model }: { real: React.ReactNode; model: React.ReactNode }) {
   const [v, setV] = useState<"gercek" | "model">(() => {
     try {
-      if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY) return "model";
+      if (!process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY && !process.env.NEXT_PUBLIC_CESIUM_ION_TOKEN) return "model";
       return (window.localStorage.getItem("ra.twin.view") as "gercek" | "model") || "gercek";
     } catch {
       return "gercek";

@@ -7,10 +7,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TilesRenderer } from "3d-tiles-renderer";
-import { GoogleCloudAuthPlugin, ReorientationPlugin, TilesFadePlugin, UpdateOnChangePlugin } from "3d-tiles-renderer/plugins";
+import { CesiumIonAuthPlugin, GoogleCloudAuthPlugin, ReorientationPlugin, TilesFadePlugin, UpdateOnChangePlugin } from "3d-tiles-renderer/plugins";
 import s from "./realtwin.module.css";
 
 export const GOOGLE_KEY = process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ?? "";
+/** Google hesabı yoksa aynı fotoğraf gerçekliğindeki 3B veri Cesium ion üzerinden (ücretsiz hesap) gelir. */
+export const ION_TOKEN = process.env.NEXT_PUBLIC_CESIUM_ION_TOKEN ?? "";
+const ION_GOOGLE_ASSET = "2275207";
 
 type MarkType = "toplanma" | "cikis" | "kritik" | "tehlike";
 const TYPES: Record<MarkType, { label: string; color: string; hint: string }> = {
@@ -48,11 +51,11 @@ export default function RealTwin({ storeKey, siteName, canEdit }: { storeKey: st
     save(storeKey, v);
   };
 
-  if (!GOOGLE_KEY) {
+  if (!GOOGLE_KEY && !ION_TOKEN) {
     return (
       <div className={s.empty}>
-        <b>Gerçek konum görünümü için Google anahtarı gerekiyor</b>
-        <span>Yönetici, Vercel ayarlarına <code>NEXT_PUBLIC_GOOGLE_MAPS_KEY</code> değişkenini ekledikten sonra bu bölüm açılır. O zamana kadar “Bina modeli” görünümünü kullanabilirsiniz.</span>
+        <b>Gerçek konum görünümü için harita anahtarı gerekiyor</b>
+        <span>Yönetici, Vercel ayarlarına <code>NEXT_PUBLIC_CESIUM_ION_TOKEN</code> (ya da Google anahtarı) ekledikten sonra bu bölüm açılır. O zamana kadar “Bina modeli” görünümünü kullanabilirsiniz.</span>
       </div>
     );
   }
@@ -147,7 +150,8 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     camera.position.set(420, 520, 420);
 
     const tiles = new TilesRenderer();
-    tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: GOOGLE_KEY, autoRefreshToken: true }));
+    if (GOOGLE_KEY) tiles.registerPlugin(new GoogleCloudAuthPlugin({ apiToken: GOOGLE_KEY, autoRefreshToken: true }));
+    else tiles.registerPlugin(new CesiumIonAuthPlugin({ apiToken: ION_TOKEN, assetId: ION_GOOGLE_ASSET, autoRefreshToken: true }));
     tiles.registerPlugin(new ReorientationPlugin({ lat: loc.lat * THREE.MathUtils.DEG2RAD, lon: loc.lon * THREE.MathUtils.DEG2RAD, recenter: true }));
     tiles.registerPlugin(new TilesFadePlugin());
     tiles.registerPlugin(new UpdateOnChangePlugin());
@@ -336,11 +340,11 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
         </div>
 
         {!ready && !failed && <div className={s.loading}><span className={s.spinner} />Şehir verisi yükleniyor…</div>}
-        {failed && !ready && <div className={s.loading}>Görüntü yüklenemedi. Google anahtarının bu adres için açık olduğunu kontrol edin.</div>}
+        {failed && !ready && <div className={s.loading}>Görüntü yüklenemedi. Harita anahtarının bu adres için açık olduğunu kontrol edin.</div>}
         {adding && <div className={s.hint}>Haritada <b>{TYPES[adding].label}</b> yerine dokunun · <button type="button" onClick={() => setAdding(null)}>Vazgeç</button></div>}
 
         <div className={s.credits}>
-          <b>Google</b> {credits}
+          {!GOOGLE_KEY && <b>Cesium ion · </b>}<b>Google</b> {credits}
         </div>
       </div>
 
