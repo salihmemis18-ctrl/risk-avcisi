@@ -179,7 +179,7 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     controls.dampingFactor = 0.08;
     controls.minDistance = 40;
     controls.maxDistance = 2500;
-    controls.maxPolarAngle = THREE.MathUtils.degToRad(84);
+    controls.maxPolarAngle = THREE.MathUtils.degToRad(70);
     controls.autoRotate = true;
     controls.autoRotateSpeed = 0.35;
 
@@ -228,7 +228,7 @@ function Scene({ data, canEdit, onChange, siteName }: { data: Saved; canEdit: bo
     const resetView = () => {
       const g = groundY ?? 0;
       controls.target.set(0, g + 10, 0);
-      camera.position.set(150, g + 170, 190);
+      camera.position.set(110, g + 300, 230);
       controls.update();
     };
 
